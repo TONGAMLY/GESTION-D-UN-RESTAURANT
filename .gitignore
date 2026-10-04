@@ -1,0 +1,14 @@
+# Configuration et secrets
+config/
+.env
+.env.*
+
+# Dépendances
+node_modules/
+
+# Éditeur
+.vscode/
+
+# Système
+.DS_Store
+Thumbs.db
