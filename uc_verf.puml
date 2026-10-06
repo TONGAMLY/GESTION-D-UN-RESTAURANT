@@ -1,0 +1,164 @@
+@startuml GestionRestaurant
+left to right direction
+skinparam shadowing false
+skinparam nodesep 12
+skinparam ranksep 40
+skinparam usecase {
+  BackgroundColor #FFF8E7
+  BorderColor #8A6D3B
+}
+title Diagramme de cas d'utilisation – Gestion d'un restaurant
+
+' ===== ACTEURS PRINCIPAUX (à gauche) =====
+actor "Gérant" as G
+actor "Serveur" as S
+actor "Cuisinier" as CU
+actor "Caissier" as CA
+
+' ===== ACTEURS SECONDAIRES (à droite) =====
+actor "Client" as CL <<secondaire>>
+rectangle "Serveur SMTP" <<système>> as SMTP
+
+rectangle "Application web de gestion du restaurant" {
+
+  usecase "Se connecter" as auth
+
+  ' ----- Administration -----
+  usecase "Gérer les utilisateurs\net les rôles" as gUser
+  usecase "Gérer les catégories" as gCat
+  usecase "Gérer les plats\n(prix, photo)" as gPlat
+  usecase "Exporter le menu\nen Word" as wordMenu
+  usecase "Gérer les tables" as gTable
+  usecase "Consulter toutes\nles commandes" as toutes
+  usecase "Annuler une commande" as annuler
+
+  ' ----- Prise de commande et service -----
+  usecase "Consulter l'état\ndes tables" as etat
+  usecase "Prendre une commande" as prendre
+  usecase "Choisir une table libre" as choixTable
+  usecase "Composer la commande" as composer
+  usecase "Rechercher et filtrer\nles plats" as recherche
+  usecase "Ajouter un commentaire\nà un plat" as comment
+  usecase "Valider et envoyer\nen cuisine" as valider
+  usecase "Suivre ses commandes" as suivre
+  usecase "Modifier la commande" as modifier
+  usecase "Ajouter des plats\ncomplémentaires" as compl
+  usecase "Marquer la commande\nservie" as servie
+
+  ' ----- Cuisine -----
+  usecase "Traiter une commande\nen cuisine" as traiter
+  usecase "Consulter les commandes\nà préparer" as aPreparer
+  usecase "Démarrer la préparation" as demarrer
+  usecase "Déclarer la commande\nprête" as prete
+  usecase "Signaler un plat\nindisponible" as indispo
+
+  ' ----- Facturation et paiement -----
+  usecase "Consulter les commandes\nà encaisser" as aEnc
+  usecase "Facturer une commande" as facturer
+  usecase "Calculer les montants" as calcul
+  usecase "Appliquer une remise" as remise
+  usecase "Appliquer une remise\nsupérieure à 10 %" as remiseH
+  usecase "Encaisser le paiement" as encaisser
+  usecase "Choisir le mode\nde paiement" as mode
+  usecase "Calculer la monnaie\n(espèces)" as monnaie
+  usecase "Consulter l'historique\ndes paiements" as histo
+
+  ' ----- Documents et e-mails -----
+  usecase "Exporter la facture\nen PDF" as pdfF
+  usecase "Exporter le ticket\nen PDF" as pdfT
+  usecase "Envoyer la facture\npar e-mail" as mailF
+
+  ' ----- Statistiques et rapports -----
+  usecase "Consulter le tableau\nde bord" as dash
+  usecase "Choisir la période" as periode
+  usecase "Exporter le rapport\nen PDF" as pdfR
+  usecase "Exporter le rapport\nen Word" as wordR
+  usecase "Envoyer le rapport\nau gérant par e-mail" as mailR
+}
+
+' ===== LIENS ACTEURS PRINCIPAUX -> CAS =====
+G -- auth
+S -- auth
+CU -- auth
+CA -- auth
+
+G -- gUser
+G -- gCat
+G -- gPlat
+G -- gTable
+G -- toutes
+G -- annuler
+G -- facturer
+G -- dash
+
+S -- etat
+S -- prendre
+S -- suivre
+S -- servie
+
+CU -- traiter
+CU -- demarrer
+CU -- prete
+CU -- indispo
+
+CA -- aEnc
+CA -- facturer
+CA -- histo
+
+' ===== LIENS CAS -> ACTEURS SECONDAIRES (placés à droite) =====
+encaisser -right- CL
+mailF -right- SMTP
+mailR -right- SMTP
+
+' ===== INCLUSIONS =====
+prendre ..> choixTable : <<include>>
+prendre ..> composer : <<include>>
+prendre ..> valider : <<include>>
+composer ..> recherche : <<include>>
+
+traiter ..> aPreparer : <<include>>
+demarrer ..> aPreparer : <<include>>
+prete ..> aPreparer : <<include>>
+
+facturer ..> calcul : <<include>>
+facturer ..> encaisser : <<include>>
+encaisser ..> mode : <<include>>
+
+mailF ..> pdfF : <<include>>
+mailR ..> pdfR : <<include>>
+dash ..> periode : <<include>>
+
+' ===== EXTENSIONS =====
+comment ..> composer : <<extend>>
+modifier ..> suivre : <<extend>>
+compl ..> suivre : <<extend>>
+
+remise ..> facturer : <<extend>>
+remiseH ..> remise : <<extend>>
+monnaie ..> encaisser : <<extend>>
+pdfF ..> encaisser : <<extend>>
+pdfT ..> encaisser : <<extend>>
+mailF ..> encaisser : <<extend>>
+
+wordMenu ..> gPlat : <<extend>>
+pdfR ..> dash : <<extend>>
+wordR ..> dash : <<extend>>
+mailR ..> dash : <<extend>>
+
+note bottom of auth
+  Tous les cas d'utilisation exigent
+  une session ouverte (connexion).
+end note
+note bottom of remiseH
+  Réservé au gérant. Le caissier
+  est limité à 10 %.
+end note
+note bottom of compl
+  Sur une commande servie :
+  elle repasse « En attente ».
+end note
+note bottom of modifier
+  Possible tant que la commande
+  est « En attente ».
+end note
+@enduml

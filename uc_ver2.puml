@@ -1,0 +1,178 @@
+@startuml GestionRestaurant
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam usecase {
+  BackgroundColor #FFF8E7
+  BorderColor #8A6D3B
+}
+title Diagramme de cas d'utilisation – Gestion d'un restaurant
+
+actor "Gérant" as G
+actor "Serveur" as S
+actor "Cuisinier" as CU
+actor "Caissier" as CA
+actor "Client" as CL <<secondaire>>
+actor "Serveur SMTP" as SMTP <<système>>
+
+rectangle "Application web de gestion du restaurant" {
+
+  usecase "S'authentifier" as auth
+
+  ' ===== Cas liés directement aux acteurs (objectifs) =====
+  usecase "Gérer son profil" as profil
+  usecase "Consulter le menu" as menu
+
+  usecase "Gérer les utilisateurs\net les rôles" as gUser
+  usecase "Gérer les catégories" as gCat
+  usecase "Gérer les plats" as gPlat
+  usecase "Gérer les tables" as gTable
+  usecase "Consulter toutes\nles commandes" as toutes
+  usecase "Consulter le tableau\nde bord" as dashboard
+  usecase "Envoyer le rapport\njournalier au gérant" as mailRapport
+
+  usecase "Consulter l'état\ndes tables" as etatTables
+  usecase "Prendre une commande" as prendre
+  usecase "Suivre ses commandes" as suivre
+  usecase "Marquer la commande\nservie" as servie
+
+  usecase "Consulter les commandes\nà préparer" as aPreparer
+  usecase "Démarrer la préparation" as demarrer
+  usecase "Déclarer la commande\nprête" as prete
+  usecase "Signaler un plat\nindisponible" as indispo
+
+  usecase "Consulter les commandes\nà encaisser" as aEncaisser
+  usecase "Facturer une commande" as facturer
+  usecase "Envoyer la facture\npar e-mail" as mailFacture
+  usecase "Exporter la facture ou\nle ticket en PDF" as pdfFacture
+  usecase "Consulter l'historique\ndes paiements" as histo
+
+  ' ===== Cas atteints uniquement par include / extend =====
+  usecase "Choisir une table libre" as choixTable
+  usecase "Composer la commande" as composer
+  usecase "Rechercher et filtrer\nles plats" as recherche
+  usecase "Valider et envoyer\nen cuisine" as valider
+  usecase "Ajouter un commentaire\nà un plat" as comment
+  usecase "Modifier la commande" as modifier
+  usecase "Annuler la commande" as annuler
+  usecase "Ajouter des plats\ncomplémentaires" as compl
+
+  usecase "Calculer les montants" as calcul
+  usecase "Encaisser le paiement" as encaisser
+  usecase "Choisir le mode\nde paiement" as mode
+  usecase "Saisir le montant remis\net calculer la monnaie" as monnaie
+  usecase "Appliquer une remise" as remise
+  usecase "Appliquer une remise\nsupérieure à 10 %" as remiseHaute
+
+  usecase "Choisir la période" as periode
+  usecase "Exporter le rapport\nen PDF" as pdfRapport
+  usecase "Exporter le rapport\nen Word" as wordRapport
+  usecase "Exporter le menu\nen Word" as wordMenu
+}
+
+' ===== ASSOCIATIONS ACTEURS - CAS =====
+G -- profil
+S -- profil
+CU -- profil
+CA -- profil
+G -- menu
+S -- menu
+CU -- menu
+CA -- menu
+
+G -- gUser
+G -- gCat
+G -- gPlat
+G -- gTable
+G -- toutes
+G -- dashboard
+G -- mailRapport
+G -- facturer
+
+S -- etatTables
+S -- prendre
+S -- suivre
+S -- servie
+
+CU -- aPreparer
+CU -- demarrer
+CU -- prete
+CU -- indispo
+
+CA -- aEncaisser
+CA -- facturer
+CA -- mailFacture
+CA -- pdfFacture
+CA -- histo
+
+CL -- encaisser
+CL -- mailFacture
+mailFacture -- SMTP
+mailRapport -- SMTP
+
+' ===== INCLUDE : S'AUTHENTIFIER =====
+profil ..> auth : <<include>>
+menu ..> auth : <<include>>
+gUser ..> auth : <<include>>
+gCat ..> auth : <<include>>
+gPlat ..> auth : <<include>>
+gTable ..> auth : <<include>>
+toutes ..> auth : <<include>>
+dashboard ..> auth : <<include>>
+mailRapport ..> auth : <<include>>
+etatTables ..> auth : <<include>>
+prendre ..> auth : <<include>>
+suivre ..> auth : <<include>>
+servie ..> auth : <<include>>
+aPreparer ..> auth : <<include>>
+demarrer ..> auth : <<include>>
+prete ..> auth : <<include>>
+indispo ..> auth : <<include>>
+aEncaisser ..> auth : <<include>>
+facturer ..> auth : <<include>>
+mailFacture ..> auth : <<include>>
+pdfFacture ..> auth : <<include>>
+histo ..> auth : <<include>>
+
+' ===== AUTRES INCLUDE =====
+prendre ..> choixTable : <<include>>
+prendre ..> composer : <<include>>
+prendre ..> valider : <<include>>
+composer ..> recherche : <<include>>
+facturer ..> calcul : <<include>>
+facturer ..> encaisser : <<include>>
+encaisser ..> mode : <<include>>
+dashboard ..> periode : <<include>>
+mailFacture ..> pdfFacture : <<include>>
+mailRapport ..> pdfRapport : <<include>>
+
+' ===== EXTEND =====
+comment ..> composer : <<extend>>
+modifier ..> suivre : <<extend>>
+annuler ..> suivre : <<extend>>
+annuler ..> toutes : <<extend>>
+compl ..> suivre : <<extend>>
+remise ..> facturer : <<extend>>
+remiseHaute ..> remise : <<extend>>
+monnaie ..> encaisser : <<extend>>
+mailFacture ..> encaisser : <<extend>>
+pdfRapport ..> dashboard : <<extend>>
+wordRapport ..> dashboard : <<extend>>
+wordMenu ..> gPlat : <<extend>>
+
+note bottom of remiseHaute
+  Réservé au gérant.
+  Le caissier est limité à 10 %.
+end note
+
+note bottom of compl
+  Possible sur une commande servie ;
+  elle repasse alors « En attente ».
+end note
+
+note right of encaisser
+  Le gérant peut remplacer le caissier
+  (lien direct avec Facturer une commande).
+end note
+
+@enduml

@@ -1,0 +1,217 @@
+@startuml GestionRestaurant
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam usecase {
+  BackgroundColor #FFF8E7
+  BorderColor #8A6D3B
+}
+skinparam actor {
+  BorderColor #333333
+}
+title Diagramme de cas d'utilisation – Gestion d'un restaurant
+
+' ===== ACTEURS =====
+actor "Utilisateur\nconnecté" as UCN
+actor "Gérant" as G
+actor "Serveur" as S
+actor "Cuisinier" as CU
+actor "Caissier" as CA
+actor "Client" as CL <<secondaire>>
+actor "Serveur SMTP" as SMTP <<système>>
+
+' ===== GÉNÉRALISATION DES ACTEURS =====
+G --|> UCN
+S --|> UCN
+CU --|> UCN
+CA --|> UCN
+
+rectangle "Application web de gestion du restaurant" {
+
+  ' ----- Cas communs -----
+  usecase "S'authentifier" as auth
+  usecase "Gérer son profil" as profil
+  usecase "Consulter le menu" as menu
+
+  ' ----- Administration (gérant) -----
+  package "Administration" {
+    usecase "Gérer les utilisateurs\net les rôles" as gUser
+    usecase "Gérer les catégories" as gCat
+    usecase "Gérer les plats\n(prix, photo)" as gPlat
+    usecase "Signaler un plat\nindisponible" as indispo
+    usecase "Gérer les tables" as gTable
+  }
+
+  ' ----- Prise de commande et service (serveur) -----
+  package "Commandes et service" {
+    usecase "Consulter l'état\ndes tables" as etatTables
+    usecase "Prendre une commande" as prendre
+    usecase "Choisir une table libre" as choixTable
+    usecase "Composer la commande" as composer
+    usecase "Rechercher et filtrer\nles plats" as recherche
+    usecase "Ajouter un commentaire\nà un plat" as comment
+    usecase "Valider et envoyer\nen cuisine" as valider
+    usecase "Suivre ses commandes" as suivre
+    usecase "Modifier la commande" as modifier
+    usecase "Annuler la commande" as annuler
+    usecase "Ajouter des plats\ncomplémentaires" as compl
+    usecase "Consulter toutes\nles commandes" as toutes
+    usecase "Changer l'état\nd'une commande" as changeEtat
+    usecase "Marquer la commande\nservie" as servie
+  }
+
+  ' ----- Cuisine -----
+  package "Cuisine" {
+    usecase "Traiter une commande\nen cuisine" as traiter
+    usecase "Consulter les commandes\nà préparer" as aPreparer
+    usecase "Démarrer la préparation" as demarrer
+    usecase "Déclarer la commande\nprête" as prete
+  }
+
+  ' ----- Caisse -----
+  package "Facturation et paiement" {
+    usecase "Consulter les commandes\nà encaisser" as aEncaisser
+    usecase "Facturer une commande" as facturer
+    usecase "Calculer les montants" as calcul
+    usecase "Appliquer une remise" as remise
+    usecase "Appliquer une remise\nsupérieure à 10 %" as remiseHaute
+    usecase "Encaisser le paiement" as encaisser
+    usecase "Choisir le mode\nde paiement" as mode
+    usecase "Saisir le montant remis\net calculer la monnaie" as monnaie
+    usecase "Consulter l'historique\ndes paiements" as histo
+  }
+
+  ' ----- Documents et e-mails -----
+  package "Documents et communications" {
+    usecase "Exporter en PDF" as pdf
+    usecase "Exporter la facture\nen PDF" as pdfFacture
+    usecase "Exporter le ticket\nde caisse en PDF" as pdfTicket
+    usecase "Exporter le rapport\nde ventes en PDF" as pdfRapport
+    usecase "Exporter le menu\nen Word" as wordMenu
+    usecase "Exporter le rapport\nde ventes en Word" as wordRapport
+    usecase "Envoyer la facture\npar e-mail" as mailFacture
+    usecase "Envoyer le rapport\njournalier au gérant" as mailRapport
+  }
+
+  ' ----- Statistiques -----
+  package "Statistiques" {
+    usecase "Consulter le tableau\nde bord" as dashboard
+    usecase "Choisir la période" as periode
+  }
+}
+
+' ===== ASSOCIATIONS ACTEURS - CAS =====
+UCN -- auth
+UCN -- profil
+UCN -- menu
+
+G -- gUser
+G -- gCat
+G -- gPlat
+G -- gTable
+G -- toutes
+G -- annuler
+G -- changeEtat
+G -- aEncaisser
+G -- facturer
+G -- encaisser
+G -- remiseHaute
+G -- dashboard
+G -- pdfRapport
+G -- wordMenu
+G -- wordRapport
+G -- mailRapport
+
+S -- etatTables
+S -- prendre
+S -- suivre
+S -- servie
+
+CU -- traiter
+CU -- demarrer
+CU -- prete
+CU -- indispo
+
+CA -- aEncaisser
+CA -- facturer
+CA -- encaisser
+CA -- remise
+CA -- pdfFacture
+CA -- pdfTicket
+CA -- mailFacture
+CA -- histo
+
+CL -- encaisser
+CL -- mailFacture
+
+mailFacture -- SMTP
+mailRapport -- SMTP
+
+' ===== INCLUSIONS =====
+profil ..> auth : <<include>>
+menu ..> auth : <<include>>
+gUser ..> auth : <<include>>
+gPlat ..> auth : <<include>>
+prendre ..> auth : <<include>>
+traiter ..> auth : <<include>>
+facturer ..> auth : <<include>>
+dashboard ..> auth : <<include>>
+
+prendre ..> choixTable : <<include>>
+prendre ..> composer : <<include>>
+prendre ..> valider : <<include>>
+composer ..> recherche : <<include>>
+
+traiter ..> aPreparer : <<include>>
+
+facturer ..> calcul : <<include>>
+facturer ..> encaisser : <<include>>
+encaisser ..> mode : <<include>>
+
+mailFacture ..> pdfFacture : <<include>>
+mailRapport ..> pdfRapport : <<include>>
+
+dashboard ..> periode : <<include>>
+
+' ===== EXTENSIONS =====
+comment ..> composer : <<extend>>
+modifier ..> suivre : <<extend>>
+annuler ..> suivre : <<extend>>
+compl ..> suivre : <<extend>>
+
+remise ..> facturer : <<extend>>
+remiseHaute ..> remise : <<extend>>
+monnaie ..> encaisser : <<extend>>
+mailFacture ..> encaisser : <<extend>>
+
+indispo ..> gPlat : <<extend>>
+wordMenu ..> gPlat : <<extend>>
+wordRapport ..> dashboard : <<extend>>
+
+' ===== GÉNÉRALISATIONS DE CAS =====
+demarrer --|> changeEtat
+prete --|> changeEtat
+servie --|> changeEtat
+
+pdfFacture --|> pdf
+pdfTicket --|> pdf
+pdfRapport --|> pdf
+
+note right of auth
+  Tous les cas protégés exigent
+  une session ouverte. Les liens
+  <<include>> ne sont dessinés que
+  pour un cas principal par module.
+end note
+
+note bottom of remiseHaute
+  Réservé au gérant.
+  Le caissier est limité à 10 %.
+end note
+
+note bottom of compl
+  Possible sur une commande servie ;
+  elle repasse alors « En attente ».
+end note
+
+@enduml
