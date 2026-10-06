@@ -1,0 +1,326 @@
+@startuml
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam nodesep 40
+skinparam ranksep 60
+skinparam class {
+  BackgroundColor #FFF8E7
+  BorderColor #8A6D3B
+}
+skinparam enum {
+  BackgroundColor #E8F0FE
+  BorderColor #3B5B8A
+}
+hide empty members
+title Diagramme de classes – Gestion d'un restaurant
+
+' ================= UTILISATEURS ET RÔLES =================
+abstract class Utilisateur {
+  - idUtilisateur : int
+  - nom : String
+  - prenom : String
+  - email : String
+  - motDePasseHash : String
+  - actif : boolean
+  - tentativesEchec : int
+  - bloqueJusquA : DateTime [0..1]
+  - dateCreation : DateTime
+  --
+  + authentifier(email, motDePasse) : boolean
+  + deconnecter() : void
+  + modifierProfil(nom, prenom, email) : void
+  + changerMotDePasse(ancien, nouveau) : void
+  + consulterMenu() : List
+}
+
+class Gerant {
+  + gererUtilisateurs() : void
+  + gererCategories() : void
+  + gererPlats() : void
+  + gererTables() : void
+  + consulterToutesCommandes(filtres) : List
+  + annulerCommande(commande, motif) : void
+  + facturer(commande) : Facture
+  + accorderRemiseElevee(facture, taux) : void
+  + consulterTableauDeBord(periode) : void
+  + exporterMenuWord() : File
+  + exporterRapport(periode, format) : File
+  + envoyerRapport(periode) : void
+}
+
+class Serveur {
+  + consulterEtatTables() : List
+  + prendreCommande(table, nbCouverts) : Commande
+  + suivreCommandes() : List
+  + modifierCommande(commande) : void
+  + ajouterPlatsComplementaires(commande) : void
+  + marquerServie(commande) : void
+}
+
+class Cuisinier {
+  + consulterCommandesAPreparer() : List
+  + demarrerPreparation(commande) : void
+  + declarerPrete(commande) : void
+  + signalerPlatIndisponible(plat) : void
+}
+
+class Caissier {
+  + consulterCommandesAEncaisser() : List
+  + facturer(commande) : Facture
+  + appliquerRemise(facture, taux) : void
+  + encaisser(facture, mode) : void
+  + envoyerFacture(facture, email) : void
+  + consulterHistorique() : List
+}
+
+Utilisateur <|-- Gerant
+Utilisateur <|-- Serveur
+Utilisateur <|-- Cuisinier
+Utilisateur <|-- Caissier
+
+note top of Utilisateur
+  {disjoint} : un utilisateur a un seul rôle.
+  Une seule table en base, avec la colonne role.
+end note
+
+' ================= MENU =================
+class Categorie {
+  - idCategorie : int
+  - nom : String
+  - ordreAffichage : int
+  - actif : boolean
+  --
+  + creer(nom, ordre) : void
+  + modifier(nom, ordre) : void
+  + desactiver() : void
+}
+
+class Plat {
+  - idPlat : int
+  - nom : String
+  - description : String [0..1]
+  - prix : decimal
+  - photo : String [0..1]
+  - disponible : boolean
+  - actif : boolean
+  --
+  + creer(donnees) : void
+  + modifier(donnees) : void
+  + modifierPrix(prix) : void
+  + rendreIndisponible() : void
+  + rendreDisponible() : void
+  + desactiver() : void
+  + rechercher(texte, categorie) : List
+}
+note bottom of Plat
+  {prix > 0}
+end note
+
+' ================= SALLE =================
+class TableResto {
+  - idTable : int
+  - numero : int
+  - capacite : int
+  - statut : StatutTable
+  - actif : boolean
+  --
+  + creer(donnees) : void
+  + modifier(donnees) : void
+  + desactiver() : void
+  + occuper() : void
+  + liberer() : void
+  + estLibre() : boolean
+}
+note bottom of TableResto
+  {capacite > 0}
+end note
+
+' ================= COMMANDES =================
+class Commande {
+  - idCommande : int
+  - numeroCommande : String
+  - statut : StatutCommande
+  - nbCouverts : int
+  - motifAnnulation : String [0..1]
+  - heureCreation : DateTime
+  - heurePreparation : DateTime [0..1]
+  - heurePrete : DateTime [0..1]
+  - heureService : DateTime [0..1]
+  - heurePaiement : DateTime [0..1]
+  - /sousTotal : decimal
+  --
+  + ajouterLigne(plat, quantite, commentaire) : void
+  + modifierLigne(ligne, quantite) : void
+  + supprimerLigne(ligne) : void
+  + valider() : void
+  + changerEtat(nouvelEtat) : void
+  + annuler(motif) : void
+  + calculerSousTotal() : decimal
+  + estModifiable(utilisateur) : boolean
+}
+note bottom of Commande
+  {nbCouverts > 0}
+  {statut = ANNULEE => motifAnnulation non vide}
+  {statut = PAYEE => commande non modifiable}
+end note
+
+class LigneCommande {
+  - idLigne : int
+  - quantite : int
+  - prixUnitaire : decimal
+  - commentaire : String [0..1]
+  - /montant : decimal
+  --
+  + calculerMontant() : decimal
+}
+note bottom of LigneCommande
+  {1 <= quantite <= 99}
+  prixUnitaire est copié du plat
+  à la saisie : les prix passés
+  ne changent pas.
+end note
+
+' ================= FACTURATION =================
+class Facture {
+  - idFacture : int
+  - numeroFacture : String
+  - sousTotal : decimal
+  - tauxRemise : decimal
+  - montantRemise : decimal
+  - tauxTaxe : decimal
+  - montantTaxe : decimal
+  - totalTTC : decimal
+  - modePaiement : ModePaiement [0..1]
+  - statut : StatutFacture
+  - emailClient : String [0..1]
+  - heureEmission : DateTime
+  - heurePaiement : DateTime [0..1]
+  --
+  + calculer() : void
+  + appliquerRemise(taux) : void
+  + calculerMonnaie(montantRemis) : decimal
+  + encaisser(mode) : void
+  + genererPDF() : File
+  + genererTicket() : File
+  + envoyerEmail(email) : void
+}
+note bottom of Facture
+  {0 <= tauxRemise <= 100}
+  {totalTTC = sousTotal - montantRemise + montantTaxe}
+  {statut = PAYEE => modePaiement non vide}
+  Taux et montants figés à l'émission.
+end note
+
+' ================= STATISTIQUES, TRAÇABILITÉ, CONFIGURATION =================
+class Statistique <<NonPersistante>> {
+  - periodeDebut : DateTime
+  - periodeFin : DateTime
+  --
+  + chiffreAffaires() : decimal
+  + nombreCommandes() : int
+  + ticketMoyen() : decimal
+  + ventesParJour() : List
+  + ventesParSemaine() : List
+  + platsLesPlusVendus(nombre) : List
+  + tablesOccupees() : int
+  + repartitionModesPaiement() : List
+  + evolutionChiffreAffaires() : List
+  + genererRapport(format) : File
+}
+note bottom of Statistique
+  {periodeDebut <= periodeFin}
+  Aucune table : calcul sur les
+  factures payées.
+end note
+
+class JournalActivite {
+  - idJournal : int
+  - action : String
+  - entite : String
+  - idEntite : int [0..1]
+  - details : String [0..1]
+  - adresseIp : String [0..1]
+  - heureAction : DateTime
+  --
+  + enregistrer(action, entite, idEntite) : void
+}
+
+class Parametre <<Configuration>> {
+  - cle : String
+  - valeur : String
+  --
+  + lire(cle) : String
+  + modifier(cle, valeur) : void
+}
+
+' ================= ÉNUMÉRATIONS =================
+enum StatutCommande {
+  EN_ATTENTE
+  EN_PREPARATION
+  PRETE
+  SERVIE
+  PAYEE
+  ANNULEE
+}
+
+enum StatutTable {
+  LIBRE
+  OCCUPEE
+}
+
+enum StatutFacture {
+  EMISE
+  PAYEE
+}
+
+enum ModePaiement {
+  ESPECES
+  CARTE
+  MOBILE_MONEY
+}
+
+' ================= ASSOCIATIONS =================
+Categorie "1" -- "0..*" Plat : contient >
+LigneCommande "0..*" --> "1" Plat : concerne >
+TableResto "1" -- "0..*" Commande : reçoit >
+Serveur "serveurCreateur\n1" -- "0..*" Commande : prend >
+Cuisinier "cuisinierPreparateur\n0..1" -- "0..*" Commande : prépare >
+Commande "1" -- "0..1" Facture : donne lieu à >
+Utilisateur "emetteur\n1" -- "0..*" Facture : émet >
+JournalActivite "0..*" --> "0..1" Utilisateur : généré par >
+
+' ================= COMPOSITION =================
+Commande "1" *-- "1..*" LigneCommande : se compose de >
+
+' ================= DÉPENDANCES =================
+Gerant ..> Statistique
+Statistique ..> Facture
+Statistique ..> Commande
+Statistique ..> LigneCommande
+Statistique ..> Plat
+Statistique ..> TableResto
+Facture ..> Parametre
+
+Commande ..> StatutCommande
+TableResto ..> StatutTable
+Facture ..> StatutFacture
+Facture ..> ModePaiement
+
+' ================= NOTES SUR LES ASSOCIATIONS =================
+note as N1
+  Une table n'a qu'une commande active
+  (ni payée ni annulée) à la fois.
+end note
+note as N2
+  Une facture n'est créée que pour
+  une commande « Servie ».
+end note
+note as N3
+  Seuls un caissier ou un gérant émettent
+  une facture. Le caissier est limité
+  à 10 % de remise.
+end note
+N1 .. TableResto
+N2 .. Facture
+N3 .. Caissier
+@enduml
