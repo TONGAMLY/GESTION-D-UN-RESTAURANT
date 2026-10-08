@@ -1,14 +1,21 @@
-# Configuration et secrets
-config/
+
+config/*
+!config/config.example.php
+!config/.gitkeep
 .env
 .env.*
 
-# Dépendances
+/vendor/
 node_modules/
 
-# Éditeur
+/uploads/*
+!/uploads/.gitkeep
+/exports/*
+!/exports/.gitkeep
+
+*.log
+
 .vscode/
 
-# Système
 .DS_Store
 Thumbs.db
