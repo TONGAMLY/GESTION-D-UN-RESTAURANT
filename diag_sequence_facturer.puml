@@ -1,0 +1,85 @@
+@startuml
+title sd Facturer
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam shadowing false
+
+actor Serveur
+participant ":Interface" as Interface
+participant ":Contrôleur" as Controleur
+participant ":BDD" as BDD
+participant ":Envoi e-mail" as Mail
+
+activate Serveur
+activate Interface
+
+' --- Étape 1 : préparer le paiement ---
+Serveur -> Interface : 1: ouvrir commande
+Interface -> Controleur : 1.1: chercher
+activate Controleur
+Controleur -> BDD : 1.2: lire commande
+activate BDD
+BDD --> Controleur : 1.3: commande
+deactivate BDD
+Controleur --> Interface : 1.4: résumé
+deactivate Controleur
+
+Serveur -> Interface : 2: saisir remise
+Serveur -> Interface : 3: mode paiement
+Serveur -> Interface : 4: payer
+
+' --- Étape 2 : facturer ---
+Interface -> Controleur : 5: facturer
+activate Controleur
+Controleur -> Controleur : 5.1: contrôler
+
+alt commande non servie ou remise trop haute
+    Controleur --> Interface : 5.2: refus
+    Interface --> Serveur : 5.3: erreur
+else sinon
+    Controleur -> Controleur : 5.4: total
+    Controleur -> BDD : 5.5: créer facture
+    activate BDD
+    Controleur -> BDD : 5.6: cmde payée
+    Controleur -> BDD : 5.7: libérer table
+    Controleur -> BDD : 5.8: valider tout
+    BDD --> Controleur : 5.9: c'est fait
+    deactivate BDD
+    Controleur --> Interface : 5.10: facture
+    Interface --> Serveur : 5.11: confirmation
+end
+deactivate Controleur
+
+' --- Étape 3 : PDF (facultatif) ---
+opt le serveur veut le PDF
+    Serveur -> Interface : 6: demander PDF
+    Interface -> Controleur : 6.1: fabriquer PDF
+    activate Controleur
+    Controleur -> Controleur : 6.2: créer PDF
+    Controleur --> Interface : 6.3: fichier PDF
+    deactivate Controleur
+    Interface --> Serveur : 6.4: téléchargé
+end
+
+' --- Étape 4 : e-mail (facultatif) ---
+opt le serveur envoie la facture
+    Serveur -> Interface : 7: envoyer e-mail
+    Interface -> Controleur : 7.1: envoyer
+    activate Controleur
+    Controleur -> Mail : 7.2: facture en PDF
+    activate Mail
+    alt e-mail bien envoyé
+        Mail --> Controleur : 7.3: OK
+        Controleur --> Interface : 7.4: e-mail envoyé
+    else échec d'envoi : facture gardée
+        Mail --> Controleur : 7.5: échec
+        Controleur --> Interface : 7.6: à renvoyer
+    end
+    deactivate Mail
+    deactivate Controleur
+    Interface --> Serveur : 7.7: résultat
+end
+
+deactivate Interface
+deactivate Serveur
+@enduml
