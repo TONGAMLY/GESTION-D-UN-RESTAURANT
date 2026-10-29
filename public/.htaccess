@@ -1,0 +1,22 @@
+# ============================================================================
+# DineManager — Configuration Apache / LiteSpeed (Dossier public/)
+# ============================================================================
+Options -Indexes -MultiViews
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Fichiers et dossiers physiques réels servis directement (assets, etc.)
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # Toutes les autres requêtes sont acheminées vers le Front Controller
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>
+
+# Protection des extensions sensibles
+<FilesMatch "\.(sql|md|zip|docx|puml|wsd|lock|log|ini|bak|example\.php)$">
+    Require all denied
+</FilesMatch>

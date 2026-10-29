@@ -4,12 +4,22 @@
  */
 
 function json_response($data, $status = 200) {
+    // Supprime toute sortie parasite (avertissements, espaces...) pour garder un JSON valide
+    while (ob_get_level() > 0) { ob_end_clean(); }
     if (!headers_sent()) {
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        header('Pragma: no-cache');
         http_response_code($status);
         header('Content-Type: application/json; charset=utf-8');
         header('X-Content-Type-Options: nosniff');
     }
-    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $flags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+    if (defined('JSON_INVALID_UTF8_SUBSTITUTE')) { $flags |= JSON_INVALID_UTF8_SUBSTITUTE; }
+    $json = json_encode($data, $flags);
+    if ($json === false) {
+        $json = json_encode(['success' => false, 'error' => 'Encodage JSON impossible : ' . json_last_error_msg()]);
+    }
+    echo $json;
     exit;
 }
 

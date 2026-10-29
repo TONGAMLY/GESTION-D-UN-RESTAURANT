@@ -1,0 +1,8 @@
+CORRECTIF V5 (cumulatif : contient aussi tout le contenu du v4)
+1. Copier TOUT le contenu de ce dossier dans le projet, en conservant les sous-dossiers,
+   et accepter de remplacer les fichiers existants.
+   Les fichiers ".htaccess" sont cachés sous Windows : activer « Éléments masqués » (onglet Affichage).
+2. Supprimer du projet et du serveur les anciens fichiers .zip (config.zip, api/users.zip,
+   includes/response.zip, profil.zip, gestion-users.zip, DineManager_Production_PHP_MySQL.zip).
+3. XAMPP : le module Apache "mod_rewrite" doit être actif (c'est le cas par défaut).
+4. Recharger avec Ctrl+F5 ; sur téléphone, vider le cache du navigateur.

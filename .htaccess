@@ -1,0 +1,24 @@
+# ============================================================================
+# DineManager — Configuration Apache / LiteSpeed (Racine du projet)
+# Redirige de manière transparente vers public/
+# ============================================================================
+Options -Indexes -MultiViews
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Redirection transparente vers le dossier public
+    RewriteCond %{REQUEST_URI} !public/ [NC]
+    RewriteRule ^(.*)$ public/$1 [L,QSA]
+</IfModule>
+
+# Protection des fichiers et extensions sensibles
+<FilesMatch "\.(sql|md|zip|docx|puml|wsd|lock|log|ini|bak|example\.php)$">
+  Require all denied
+</FilesMatch>
+<FilesMatch "^(composer\.json|composer\.lock|\.gitignore)$">
+  Require all denied
+</FilesMatch>
+
+# Dossier git : jamais accessible
+RedirectMatch 404 /\.git

@@ -7,6 +7,11 @@
 
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/response.php';
+require_once __DIR__ . '/../config/database.php';
+
+// Réponses toujours en JSON, y compris session expirée (401 au lieu d'une redirection HTML)
+$_SERVER['HTTP_ACCEPT'] = 'application/json';
+require_auth();
 
 $pdo = Database::getPdo();
 $method = $_SERVER['REQUEST_METHOD'];
@@ -23,13 +28,12 @@ if ($method === 'GET') {
     $serverIdFilter = $_GET['serveur_id'] ?? null;
     $cuisinierIdFilter = $_GET['cuisinier_id'] ?? null;
 
-    // Strict confidentiality & isolation:
-    // Cuisinier strictly only sees their own assigned orders
-    if ($userRole === 'cuisinier' && $userId) {
+    // Confidentialité & portée des commandes (scope=mine ou scope=all)
+    $scope = $_GET['scope'] ?? $_GET['cook_scope'] ?? '';
+    if ($userRole === 'cuisinier' && $userId && $scope === 'mine') {
         $cuisinierIdFilter = (int)$userId;
     }
-    // Serveur strictly only sees their own orders
-    if ($userRole === 'serveur' && $userId) {
+    if ($userRole === 'serveur' && $userId && $scope === 'mine') {
         $serverIdFilter = (int)$userId;
     }
 
@@ -50,6 +54,10 @@ if ($method === 'GET') {
     if ($statusFilter && $statusFilter !== 'all') {
         $sql .= ' AND c.statut = ? ';
         $params[] = $statusFilter;
+    }
+    // active=1 : uniquement les bons visibles en cuisine (allège fortement les rafraîchissements toutes les 3 s)
+    if (!empty($_GET['active'])) {
+        $sql .= " AND c.statut IN ('en_attente', 'en_preparation', 'prete') ";
     }
     if ($tableFilter) {
         $sql .= ' AND (t.numero = ? OR t.code_table = ?) ';
@@ -133,6 +141,7 @@ if ($method === 'GET') {
 
 // 2. CRÉATION D'UNE COMMANDE (POST action=create ou POST direct)
 if ($action === 'create' || ($method === 'POST' && empty($action))) {
+    require_role('serveur');   // seul un serveur prend les commandes (le gérant consulte)
     $input = get_json_input();
     $tableNum = (int)($input['tableNumber'] ?? $input['table'] ?? 0);
     $tableIdCode = trim($input['tableId'] ?? ('T' . $tableNum));
@@ -239,7 +248,7 @@ if ($action === 'create' || ($method === 'POST' && empty($action))) {
         // Créer la notification pour la cuisine avec mention du cuisinier assigné
         $notif = $pdo->prepare('
             INSERT INTO notification (role_destinataire, titre, message, commande_id, table_numero, lien, type)
-            VALUES ("cuisinier", "Nouvelle commande en cuisine", ?, ?, ?, "cuisine.php", "order")
+            VALUES ("cuisinier", "Nouvelle commande en cuisine", ?, ?, ?, "cuisine", "order")
         ');
         $notifMsg = "Table {$tableNum} ({$orderNumber}) : " . count($items) . " plat(s) à préparer" . ($cookName ? " (Assigné à {$cookName})" : "") . ".";
         $notif->execute([$notifMsg, $orderId, $tableNum]);
@@ -263,6 +272,7 @@ if ($action === 'create' || ($method === 'POST' && empty($action))) {
 
 // 3. MISE À JOUR DES PLATS D'UNE COMMANDE EXISTANTE (AJOUT À TABLE OCCUPÉE - PARCOURS 6)
 if ($action === 'update_items') {
+    require_role('serveur');
     $input = get_json_input();
     $rawOrderId = $input['orderId'] ?? $input['id'] ?? '';
     $orderDbId = (int)str_replace('cmd-', '', $rawOrderId);
@@ -285,9 +295,22 @@ if ($action === 'update_items') {
             json_error('Commande introuvable.', 404);
         }
 
+        if (in_array($cmd['statut'], ['payee', 'annulee'], true)) {
+            $pdo->rollBack();
+            json_error('Cette commande est clôturée : impossible d\'y ajouter des plats.', 409);
+        }
+
         // Mettre à jour montants commande
         $updCmd = $pdo->prepare('UPDATE commande SET sous_total = ?, total = ? WHERE id = ?');
         $updCmd->execute([$subtotal, $total, $orderDbId]);
+
+        // Des plats ont été ajoutés après la préparation ou le service : le bon doit réapparaître en cuisine
+        if (in_array($cmd['statut'], ['prete', 'servie'], true)) {
+            $pdo->prepare('UPDATE commande SET statut = "en_attente", date_debut_prep = NULL, date_prete = NULL, date_servie = NULL, envoye_caisse = 0 WHERE id = ?')
+                ->execute([$orderDbId]);
+            $pdo->prepare('UPDATE table_resto SET statut = "occupied" WHERE id = ?')
+                ->execute([$cmd['table_resto_id']]);
+        }
 
         // Supprimer anciennes lignes et réinsérer la composition mise à jour
         $delLines = $pdo->prepare('DELETE FROM ligne_commande WHERE commande_id = ?');
@@ -316,13 +339,13 @@ if ($action === 'update_items') {
         // Notifier la cuisine
         $notif = $pdo->prepare('
             INSERT INTO notification (role_destinataire, titre, message, commande_id, table_numero, lien, type)
-            VALUES ("cuisinier", "Complément de commande", ?, ?, ?, "cuisine.php", "order")
+            VALUES ("cuisinier", "Complément de commande", ?, ?, ?, "cuisine", "order")
         ');
         $notifMsg = "Des plats ont été ajoutés sur {$cmd['numero_commande']}.";
         $notif->execute([$notifMsg, $orderDbId, $cmd['table_resto_id']]);
 
         $pdo->commit();
-        json_success([], 'Ajouts et modifications enregistrés avec succès.');
+        json_success(['order_number' => $cmd['numero_commande']], 'Ajouts et modifications enregistrés avec succès.');
 
     } catch (Exception $e) {
         $pdo->rollBack();
@@ -364,7 +387,7 @@ if ($action === 'update_status') {
             // Notifier le serveur du lancement de cuisson
             $notif = $pdo->prepare('
                 INSERT INTO notification (role_destinataire, titre, message, commande_id, table_numero, lien, type)
-                VALUES ("serveur", "Commande en cuisson", ?, ?, ?, "commandes.php", "prep")
+                VALUES ("serveur", "Commande en cuisson", ?, ?, ?, "commandes", "prep")
             ');
             $notif->execute(["Préparation débutée en cuisine pour {$cmd['numero_commande']} (Table {$cmd['table_numero']}).", $orderDbId, $cmd['table_numero']]);
 
@@ -379,7 +402,7 @@ if ($action === 'update_status') {
             // Notification prioritaire Serveur
             $notif = $pdo->prepare('
                 INSERT INTO notification (role_destinataire, titre, message, commande_id, table_numero, lien, type)
-                VALUES ("serveur", "Commande prête à servir !", ?, ?, ?, "commandes.php", "ready")
+                VALUES ("serveur", "Commande prête à servir !", ?, ?, ?, "commandes", "ready")
             ');
             $notif->execute(["Bons chauds pour Table {$cmd['table_numero']} ({$cmd['numero_commande']}). À apporter en salle !", $orderDbId, $cmd['table_numero']]);
 
@@ -437,7 +460,7 @@ if ($action === 'send_to_cashier') {
     // Notifier la caissière
     $notif = $pdo->prepare('
         INSERT INTO notification (role_destinataire, titre, message, commande_id, table_numero, lien, type)
-        VALUES ("caissier", "Nouvelle commande à encaisser", ?, ?, ?, "caisse.php", "bill")
+        VALUES ("caissier", "Nouvelle commande à encaisser", ?, ?, ?, "caisse", "bill")
     ');
     $notifMsg = "Table {$cmd['table_numero']} ({$cmd['numero_commande']}) - Total : " . number_format($cmd['total'], 0, ',', ' ') . " FCFA.";
     $notif->execute([$notifMsg, $orderDbId, $cmd['table_numero']]);

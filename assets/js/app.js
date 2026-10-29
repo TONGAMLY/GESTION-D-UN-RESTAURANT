@@ -228,8 +228,10 @@ const DineManagerApp = {
     // Marquer tout comme lu
     document.getElementById('dmMarkAllReadBtn').addEventListener('click', (e) => {
       e.stopPropagation();
-      const currentRole = window.dmStore.getCurrentRole();
-      window.dmStore.markAllNotificationsRead(currentRole);
+      if (window.dmStore && typeof window.dmStore.markAllNotificationsRead === 'function') {
+        const currentRole = window.dmStore.getCurrentRole ? window.dmStore.getCurrentRole() : null;
+        window.dmStore.markAllNotificationsRead(currentRole);
+      }
       this.renderNotificationList();
     });
 
@@ -242,8 +244,11 @@ const DineManagerApp = {
     const badge = document.getElementById('dmNotifCountBadge');
     if (!container) return;
 
-    const currentRole = window.dmStore.getCurrentRole();
-    const notifs = window.dmStore.getNotifications(currentRole);
+    let notifs = [];
+    if (window.dmStore && typeof window.dmStore.getNotifications === 'function') {
+      const currentRole = window.dmStore.getCurrentRole ? window.dmStore.getCurrentRole() : null;
+      notifs = window.dmStore.getNotifications(currentRole) || [];
+    }
     const unreadCount = notifs.filter(n => !n.read).length;
 
     if (badge) {
@@ -290,7 +295,9 @@ const DineManagerApp = {
     container.querySelectorAll('.dm-notif-item').forEach(el => {
       el.addEventListener('click', (e) => {
         const id = el.getAttribute('data-notif-id');
-        window.dmStore.markNotificationRead(id);
+        if (window.dmStore && typeof window.dmStore.markNotificationRead === 'function') {
+          window.dmStore.markNotificationRead(id);
+        }
       });
     });
   },
@@ -305,7 +312,7 @@ const DineManagerApp = {
     // Écoute les nouvelles notifications
     window.addEventListener('dm:notification:new', (e) => {
       const notif = e.detail;
-      const currentRole = window.dmStore.getCurrentRole();
+      const currentRole = window.dmStore && window.dmStore.getCurrentRole ? window.dmStore.getCurrentRole() : null;
       if (notif.targetRole === currentRole || notif.targetRole === 'all') {
         this.showToast(`<strong>${notif.title}</strong><br>${notif.message}`, notif.type === 'ready' ? 'success' : 'info');
       }
@@ -315,7 +322,8 @@ const DineManagerApp = {
   },
 
   updateBadges() {
-    const orders = window.dmStore.getOrders();
+    if (!window.dmStore || typeof window.dmStore.getOrders !== 'function') return;
+    const orders = window.dmStore.getOrders() || [];
     const readyOrders = orders.filter(o => o.status === 'prete');
     const prepOrders = orders.filter(o => o.status === 'en_preparation' || o.status === 'en_attente');
     const billOrders = orders.filter(o => (o.sentToCashier || o.status === 'servie') && !o.isPaid);

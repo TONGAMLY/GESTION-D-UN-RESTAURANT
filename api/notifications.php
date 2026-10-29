@@ -6,6 +6,7 @@
 
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/response.php';
+require_once __DIR__ . '/../config/database.php';
 
 $pdo = Database::getPdo();
 $method = $_SERVER['REQUEST_METHOD'];

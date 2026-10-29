@@ -1,0 +1,76 @@
+<?php
+
+use App\Core\Router;
+
+/** @var Router $router */
+
+// ---------------------------------------------------------------------------
+// 1. Pages Web (Interface Utilisateur)
+// ---------------------------------------------------------------------------
+
+// Accueil public & vitrine
+$router->get('/', 'HomeController@index');
+$router->get('/index', 'HomeController@index');
+$router->get('/etats', 'HomeController@etats', 'gerant');
+
+// Authentification
+$router->get('/login', 'AuthController@showLogin');
+$router->get('/logout', 'AuthController@logout');
+$router->post('/logout', 'AuthController@logout');
+
+// Espaces par rôle
+$router->get('/gerant', 'StatsController@dashboard', 'gerant');
+$router->get('/serveur', 'TableController@serverRoom', ['serveur', 'gerant']);
+$router->get('/Salle', 'TableController@serverRoom', ['serveur', 'gerant']); // Redirection automatique
+$router->get('/commandes', 'OrderController@serverOrders', ['serveur', 'gerant']);
+$router->get('/prise-commande', 'OrderController@createForm', 'serveur');
+$router->get('/cuisine', 'KitchenController@index', ['cuisinier', 'gerant']);
+$router->get('/caisse', 'CashierController@index', ['caissier', 'gerant']);
+
+// Administration & Gestion
+$router->get('/gestion-plats', 'DishController@manage', 'gerant');
+$router->get('/gestion-tables', 'TableController@manage', 'gerant');
+$router->get('/gestion-users', 'UserController@manage', 'gerant');
+$router->get('/statistiques', 'StatsController@index', 'gerant');
+$router->get('/historique', 'StatsController@history', ['gerant', 'caissier']);
+$router->get('/profil', 'UserController@profile', 'auth');
+
+// ---------------------------------------------------------------------------
+// 2. Endpoints API (compatibilité routes propres et routes procédurales)
+// ---------------------------------------------------------------------------
+
+// API Authentification
+$router->match(['GET', 'POST'], '/api/auth', 'AuthController@handleApi');
+$router->match(['GET', 'POST'], '/api/auth.php', 'AuthController@handleApi');
+
+// API Commandes
+$router->match(['GET', 'POST'], '/api/orders', 'OrderController@handleApi', 'auth');
+$router->match(['GET', 'POST'], '/api/orders.php', 'OrderController@handleApi', 'auth');
+
+// API Caisse
+$router->match(['GET', 'POST'], '/api/cashier', 'CashierController@handleApi', ['caissier', 'gerant']);
+$router->match(['GET', 'POST'], '/api/cashier.php', 'CashierController@handleApi', ['caissier', 'gerant']);
+
+// API Menu & Plats
+$router->match(['GET', 'POST'], '/api/dishes', 'DishController@handleApi');
+$router->match(['GET', 'POST'], '/api/dishes.php', 'DishController@handleApi');
+
+// API Tables & Plan de Salle
+$router->match(['GET', 'POST'], '/api/tables', 'TableController@handleApi');
+$router->match(['GET', 'POST'], '/api/tables.php', 'TableController@handleApi');
+
+// API Utilisateurs & Équipe
+$router->match(['GET', 'POST'], '/api/users', 'UserController@handleApi');
+$router->match(['GET', 'POST'], '/api/users.php', 'UserController@handleApi');
+
+// API Statistiques
+$router->match(['GET', 'POST'], '/api/stats', 'StatsController@handleApi', 'auth');
+$router->match(['GET', 'POST'], '/api/stats.php', 'StatsController@handleApi', 'auth');
+
+// API Exports & Rapports
+$router->match(['GET', 'POST'], '/api/export', 'ExportController@handleApi', 'auth');
+$router->match(['GET', 'POST'], '/api/export.php', 'ExportController@handleApi', 'auth');
+
+// API Notifications
+$router->match(['GET', 'POST'], '/api/notifications', 'NotificationController@handleApi', 'auth');
+$router->match(['GET', 'POST'], '/api/notifications.php', 'NotificationController@handleApi', 'auth');

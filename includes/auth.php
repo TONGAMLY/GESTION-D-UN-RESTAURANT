@@ -6,6 +6,7 @@
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/response.php';
+require_once __DIR__ . '/../includes/mailer.php';
 
 function init_session() {
     if (session_status() === PHP_SESSION_NONE) {
@@ -20,6 +21,8 @@ function init_session() {
         // Configuration de la durée et sécurité (compatible PHP 7.0+)
         session_set_cookie_params(86400, '/', '', false, true);
         
+// Fuseau horaire de l'application (Cameroun, UTC+1, sans heure d'été) : évite les décalages d'heure sur l'hébergement
+date_default_timezone_set('Africa/Douala');
         session_start();
     }
 }
@@ -64,7 +67,14 @@ function is_logged_in() {
     // Vérification de sécurité dynamique et synchronisation des données de profil
     try {
         $pdo = Database::getPdo();
-        $stmt = $pdo->prepare('SELECT id, nom_complet, email, telephone, role, avatar, actif FROM utilisateur WHERE id = ?');
+        $phoneCol = "'' AS telephone";
+        try {
+            $chkCol = $pdo->query("SHOW COLUMNS FROM utilisateur LIKE 'telephone'")->fetch();
+            if ($chkCol) {
+                $phoneCol = 'telephone';
+            }
+        } catch (Exception $e) {}
+        $stmt = $pdo->prepare("SELECT id, nom_complet, email, $phoneCol, role, avatar, actif FROM utilisateur WHERE id = ?");
         $stmt->execute([$user['id']]);
         $row = $stmt->fetch();
 
@@ -106,7 +116,7 @@ function require_auth() {
         if (!empty($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false) {
             json_error('Session expirée ou non authentifiée. Veuillez vous connecter.', 401);
         }
-        header('Location: login.php');
+        header('Location: login');
         exit;
     }
     return get_auth_user();
@@ -128,11 +138,11 @@ function require_role($allowed_roles) {
         
         // Redirection vers l'espace autorisé du rôle
         switch ($user['role']) {
-            case 'gerant':    header('Location: gerant.php'); break;
-            case 'serveur':   header('Location: serveur.php'); break;
-            case 'cuisinier': header('Location: cuisine.php'); break;
-            case 'caissier':  header('Location: caisse.php'); break;
-            default:          header('Location: login.php'); break;
+            case 'gerant':    header('Location: gerant'); break;
+            case 'serveur':   header('Location: serveur'); break;
+            case 'cuisinier': header('Location: cuisine'); break;
+            case 'caissier':  header('Location: caisse'); break;
+            default:          header('Location: login'); break;
         }
         exit;
     }

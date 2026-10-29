@@ -2208,3 +2208,86 @@ a:hover {
 .dm-arch-chair.bottom {
   border-radius: 0 0 3px 3px;
 }
+
+/* ==========================================================================
+   RESPONSIVE MOBILE (v2) — téléphones et tablettes
+   ========================================================================== */
+/* Barre de navigation du bas : défilement horizontal quand il y a beaucoup d'onglets */
+.dm-bottom-nav-inner {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.dm-bottom-nav-inner::-webkit-scrollbar { display: none; }
+.dm-bottom-nav-item { flex: 1 0 64px; white-space: nowrap; }
+
+@media (max-width: 991px) {
+  html, body { max-width: 100%; overflow-x: hidden; }
+  img, video { max-width: 100%; height: auto; }
+
+  /* En-tête compact */
+  .dm-navbar .container-fluid { gap: 8px; flex-wrap: nowrap; }
+  .dm-brand-title { font-size: 1.05rem; }
+  .dm-brand-subtitle { font-size: 0.62rem; }
+  .dm-brand-logo-img { height: 38px; width: auto; }
+
+  /* Tableaux : défilement horizontal au lieu de déborder de l'écran */
+  table.dm-table,
+  table.table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    white-space: nowrap;
+  }
+
+  /* Cartes et fenêtres modales adaptées à l'écran */
+  .modal-dialog { margin: 0.5rem; }
+  main.container, main.container-fluid { padding-left: 12px; padding-right: 12px; }
+  h2, .h2 { font-size: 1.35rem; }
+}
+
+@media (max-width: 575px) {
+  .dm-btn { padding: 10px 14px; }
+  .dm-navbar .dm-btn-sm { padding: 8px 10px; }
+  .btn-group { flex-wrap: wrap; }
+}
+
+
+/* ==========================================================================
+   RESPONSIVE MOBILE (v3) — téléphones et tablettes
+   ========================================================================== */
+/* Évite le zoom automatique d'iOS dans les champs de saisie + zones tactiles confortables */
+@media (max-width: 991px) {
+  input, select, textarea, .dm-input, .form-control, .form-select { font-size: 16px !important; }
+  a, button, .dm-btn { touch-action: manipulation; }
+
+  /* Notifications (toasts) adaptées à la largeur de l'écran */
+  .dm-toast { min-width: 0; max-width: calc(100vw - 24px); }
+
+  /* Plan de salle : défilement horizontal plutôt que débordement */
+  #floorplanContainer, .dm-real-floorplan { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+  /* Fenêtres modales : jamais plus larges que l'écran, contenu défilable */
+  .modal-content { max-height: calc(100vh - 1rem); }
+  .modal-body { overflow-y: auto; }
+
+  /* Écran de connexion et accueil */
+  .dm-login-card { padding: 26px 20px; }
+  .dm-hero-title { font-size: clamp(1.7rem, 7vw, 2.6rem); }
+  .dm-hero-subtitle { font-size: 1rem; }
+}
+
+/* Tablettes (768 – 991 px) */
+@media (min-width: 768px) and (max-width: 991px) {
+  main.container, main.container-fluid { padding-left: 20px; padding-right: 20px; }
+  .modal-dialog { max-width: 560px; margin-left: auto; margin-right: auto; }
+}
+
+/* Petits téléphones (< 576 px) */
+@media (max-width: 575px) {
+  .dm-brand-title { font-size: 0.95rem; }
+  .dm-card, .dm-bill-box { padding: 14px; }
+  .dm-dish-card { min-width: 0; }
+  .btn-group > .btn { flex: 1 1 auto; }
+}

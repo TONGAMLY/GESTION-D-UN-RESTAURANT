@@ -1,0 +1,2 @@
+# Accès direct interdit (ces fichiers sont chargés uniquement par PHP)
+Require all denied
