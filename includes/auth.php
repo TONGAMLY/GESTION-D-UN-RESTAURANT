@@ -6,6 +6,7 @@
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/response.php';
+require_once __DIR__ . '/../includes/mailer.php';
 
 function init_session() {
     if (session_status() === PHP_SESSION_NONE) {

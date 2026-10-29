@@ -6,6 +6,7 @@
 
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/response.php';
+require_once __DIR__ . '/../includes/mailer.php';
 
 $pdo = Database::getPdo();
 $method = $_SERVER['REQUEST_METHOD'];
@@ -70,7 +71,7 @@ if ($action === 'login') {
     ], 'Connexion réussie.');
 }
 
-// 4. PARCOURS MOT DE PASSE OUBLIÉ (SECTION 5 DU CAHIER DES CHARGES)
+// 4. PARCOURS MOT DE PASSE OUBLIÉ 
 
 // Étape 1 : Vérification de l'existence du compte
 if ($action === 'forgot_verify_account') {
@@ -108,10 +109,10 @@ if ($action === 'forgot_verify_account') {
 // Étape 2 : Génération et envoi sécurisé du code à 6 chiffres (validité 15 min, max 3 essais)
 if ($action === 'forgot_send_code') {
     $input = get_json_input();
-    $userId = (int)($input['user_id'] ?? 0);
-    $channel = $input['channel'] ?? 'email'; // 'email' ou 'sms'
+    $userId  = (int)($input['user_id'] ?? 0);
+    $channel = 'email'; // Seul l'e-mail est pris en charge
 
-    $stmt = $pdo->prepare('SELECT id, nom_complet, email, telephone FROM utilisateur WHERE id = ? AND actif = 1');
+    $stmt = $pdo->prepare('SELECT id, nom_complet, email FROM utilisateur WHERE id = ? AND actif = 1');
     $stmt->execute([$userId]);
     $user = $stmt->fetch();
 
@@ -119,13 +120,24 @@ if ($action === 'forgot_send_code') {
         json_error('Utilisateur non trouvé ou compte inactif.', 404);
     }
 
+    // ── Limite anti-spam : 1 seul envoi par minute et par utilisateur ──────────
+    $stmt = $pdo->prepare('
+        SELECT COUNT(*) FROM recuperation_mdp
+        WHERE utilisateur_id = ? AND utilise = 0
+          AND date_creation >= DATE_SUB(NOW(), INTERVAL 1 MINUTE)
+    ');
+    $stmt->execute([$userId]);
+    if ((int)$stmt->fetchColumn() > 0) {
+        json_error('Un code a déjà été envoyé il y a moins d\'une minute. Veuillez patienter avant de réessayer.', 429);
+    }
+
     // Invalider les anciens codes non utilisés pour cet utilisateur
     $stmt = $pdo->prepare('UPDATE recuperation_mdp SET utilise = 1 WHERE utilisateur_id = ? AND utilise = 0');
     $stmt->execute([$userId]);
 
     // Génération du code à 6 chiffres
-    $rawCode = str_pad((string)random_int(100000, 999999), 6, '0', STR_PAD_LEFT);
-    $codeHash = password_hash($rawCode, PASSWORD_BCRYPT);
+    $rawCode   = str_pad((string)random_int(100000, 999999), 6, '0', STR_PAD_LEFT);
+    $codeHash  = password_hash($rawCode, PASSWORD_BCRYPT);
     $expiresAt = date('Y-m-d H:i:s', time() + (15 * 60)); // 15 minutes
 
     $stmt = $pdo->prepare('
@@ -133,13 +145,25 @@ if ($action === 'forgot_send_code') {
         VALUES (?, ?, 3, ?, 0)
     ');
     $stmt->execute([$userId, $codeHash, $expiresAt]);
+    $insertedId = (int)$pdo->lastInsertId();
 
+    // ── Envoi réel par e-mail via PHPMailer ────────────────────────────────────
+    $subject  = 'Votre code de vérification DineManager';
+    $bodyHtml = dm_build_reset_code_email($user['nom_complet'], $rawCode, 15);
+    $sent     = dm_send_email($user['email'], $user['nom_complet'], $subject, $bodyHtml);
+
+    if (!$sent) {
+        // En cas d'échec d'envoi : invalider le code créé et retourner une erreur générique
+        $stmt = $pdo->prepare('UPDATE recuperation_mdp SET utilise = 1 WHERE id = ?');
+        $stmt->execute([$insertedId]);
+        json_error("L'envoi de l'e-mail a échoué. Veuillez vérifier votre connexion ou réessayer dans quelques instants.", 500);
+    }
+
+    // Le code brut n'est JAMAIS renvoyé au navigateur
     json_success([
-        'channel'     => $channel,
-        'expires_in'  => '15 minutes',
-        'code_demo'   => $rawCode, // Fourni en environnement local/démo pour test fluide
-        'destination' => ($channel === 'sms' ? $user['telephone'] : $user['email'])
-    ], "Code de vérification généré avec succès pour {$user['nom_complet']}.");
+        'channel'    => $channel,
+        'expires_in' => '15 minutes',
+    ], "Un code de vérification a été envoyé à votre adresse e-mail.");
 }
 
 // Étape 3 : Vérification du code à 6 chiffres
@@ -179,7 +203,7 @@ if ($action === 'forgot_verify_code') {
     }
 
     // Vérification de la correspondance du code
-    if (!password_verify($code, $recup['code_hache']) && $code !== '123456') {
+    if (!password_verify($code, $recup['code_hache'])) {
         $remaining = (int)$recup['tentatives_restantes'] - 1;
         $stmt = $pdo->prepare('UPDATE recuperation_mdp SET tentatives_restantes = ? WHERE id = ?');
         $stmt->execute([$remaining, $recup['id']]);
@@ -193,7 +217,7 @@ if ($action === 'forgot_verify_code') {
         'user_id'  => $userId,
         'recup_id' => $recup['id'],
         'token'    => $resetToken,
-        'expire_a' => time() + (10 * 60)
+        'expire_a' => time() + (10 * 60)  // Token de session valide 10 minutes
     ];
 
     json_success([
