@@ -20,3 +20,7 @@
 | 2026-11-30 | Phase 3 | Durées minuterie | **Option A** : 15 min de session (défaut paramétrable) + 5 min de prolongation unique (alerte à 3 min restantes). Réinitialisation de l'accueil après 60 secondes d'inactivité. |
 | 2026-11-30 | Phase 3 | Appairage des appareils | **Option A** : le gérant génère un jeton sécurisé (empreinte SHA-256 en BDD) pour chaque tablette/borne depuis le dashboard. |
 | 2026-11-30 | Phase 3 | Attribution atomique | `SELECT ... FOR UPDATE` au sein d'une transaction, passage table en `assigning`, rejet 409 si table déjà réservée/occupée. |
+| 2026-11-30 | Phase 4 | Prestataire de paiement | **Option A** : interface `PaymentGatewayInterface` + `SimulatedPaymentGateway` complet (MTN/Orange/Carte/Espèces). Aucun vrai Mobile Money sans accord/clés. |
+| 2026-11-30 | Phase 4 | Validation espèces | **Option A** : validation autorisée pour `caissier` ET `gerant`, avec journalisation de `valide_par`. |
+| 2026-11-30 | Phase 4 | Paiement en cours > 5 min | **AUCUN** auto-remboursement/réattribution : le Gérant est notifié après 5 min et décide manuellement si la table passe à `occupied` ou `free`. |
+| 2026-11-30 | Phase 4 | Factures | **Options A & B** : enregistrement en base + génération fichier facture (`storage/factures/`) + e-mail non bloquant + téléchargement direct tablette. |

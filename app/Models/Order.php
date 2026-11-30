@@ -54,6 +54,10 @@ class Order
         if (!empty($filters['active'])) {
             $sql .= " AND c.statut IN ('en_attente', 'en_preparation', 'prete') ";
         }
+        // Critère 4 : La cuisine ne voit QUE les commandes formellement payées
+        if ($userRole === 'cuisinier' || !empty($filters['paid_only'])) {
+            $sql .= " AND c.statut_paiement = 'paye' ";
+        }
         if ($tableFilter) {
             $sql .= ' AND (t.numero = ? OR t.code_table = ?) ';
             $params[] = $tableFilter;

@@ -21,9 +21,9 @@ class CsrfMiddleware
             return;
         }
 
-        // Exempté pour les endpoints Kiosk (sécurisés par jeton d'appareil / session_token et rate-limiting)
+        // Exempté pour les endpoints Kiosk et Webhooks de paiement (sécurisés par jetons / signature HMAC)
         $path = $request->path();
-        if (str_starts_with($path, '/api/kiosk') || str_starts_with($path, '/kiosk/')) {
+        if (str_starts_with($path, '/api/kiosk') || str_starts_with($path, '/kiosk/') || $path === '/api/payment/webhook') {
             return;
         }
 

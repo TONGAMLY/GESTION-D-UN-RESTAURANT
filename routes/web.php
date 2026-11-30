@@ -102,3 +102,19 @@ $router->get('/api/kiosk/menu', 'KioskController@menu');
 
 // API Gestion des appareils pour le Gérant
 $router->match(['GET', 'POST'], '/api/appareils', 'KioskController@handleAppareilsApi', 'gerant');
+
+// ---------------------------------------------------------------------------
+// 4. Paiement Simulé, Webhook Signé, Espèces & Facturation (Phase 4)
+// ---------------------------------------------------------------------------
+$router->post('/api/kiosk/paiement/initier', 'PaymentController@initier');
+$router->get('/api/kiosk/paiement/statut', 'PaymentController@statut');
+$router->post('/api/kiosk/paiement/simuler', 'PaymentController@simuler');
+$router->get('/api/kiosk/facture', 'PaymentController@telechargerFacture');
+
+// Webhook externe signé HMAC-SHA256 et idempotent
+$router->post('/api/payment/webhook', 'PaymentController@webhook');
+
+// Validation espèces (Caissier & Gérant) et décision paiement > 5 min (Gérant)
+$router->post('/api/cashier/valider-especes', 'PaymentController@validerEspeces', ['caissier', 'gerant']);
+$router->get('/api/gerant/paiements-tardifs', 'PaymentController@paiementsTardifs', 'gerant');
+$router->post('/api/gerant/paiement-decision', 'PaymentController@decisionGerant', 'gerant');

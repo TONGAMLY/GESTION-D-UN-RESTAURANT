@@ -334,6 +334,106 @@
     </div>
   </main>
 
+  <!-- MODAL PAIEMENT SIMULÉ & FACTURE (PHASE 4) -->
+  <div class="modal fade" id="modalPaiement" data-bs-backdrop="static" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content text-white rounded-4" style="background: #1E293B; border: 2px solid #10B981;">
+        <div class="modal-header border-secondary border-opacity-25">
+          <h5 class="modal-title fw-bold"><i class="bi bi-credit-card-2-front-fill text-success me-2"></i>Paiement de votre commande</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <!-- Étape 1 : Choix du mode -->
+          <div id="payStepSelect">
+            <div class="text-center mb-4">
+              <span class="text-secondary">Montant total à régler</span>
+              <h2 class="fw-bold text-success m-0" id="payModalTotal">0 FCFA</h2>
+            </div>
+
+            <div class="row g-2 mb-3">
+              <div class="col-6 col-md-3">
+                <button type="button" class="btn btn-outline-warning w-100 py-3 fw-bold pay-method-btn active" data-method="momo_mtn" onclick="selectPayMethod('momo_mtn', this)">
+                  <i class="bi bi-phone d-block fs-3 mb-1"></i> MTN MoMo
+                </button>
+              </div>
+              <div class="col-6 col-md-3">
+                <button type="button" class="btn btn-outline-warning w-100 py-3 fw-bold pay-method-btn" data-method="momo_orange" onclick="selectPayMethod('momo_orange', this)">
+                  <i class="bi bi-phone-fill d-block fs-3 mb-1"></i> Orange Money
+                </button>
+              </div>
+              <div class="col-6 col-md-3">
+                <button type="button" class="btn btn-outline-info w-100 py-3 fw-bold pay-method-btn" data-method="carte" onclick="selectPayMethod('carte', this)">
+                  <i class="bi bi-credit-card d-block fs-3 mb-1"></i> Carte
+                </button>
+              </div>
+              <div class="col-6 col-md-3">
+                <button type="button" class="btn btn-outline-success w-100 py-3 fw-bold pay-method-btn" data-method="especes" onclick="selectPayMethod('especes', this)">
+                  <i class="bi bi-cash-coin d-block fs-3 mb-1"></i> Espèces
+                </button>
+              </div>
+            </div>
+
+            <div class="mb-3" id="payPhoneGroup">
+              <label class="form-label fw-semibold">Numéro Mobile Money</label>
+              <input type="tel" id="payPhoneInput" class="form-control form-control-lg bg-dark text-white border-secondary" placeholder="Ex: 677000000">
+            </div>
+
+            <div class="mb-4">
+              <label class="form-label fw-semibold">E-mail pour recevoir la facture (optionnel)</label>
+              <input type="email" id="payEmailInput" class="form-control form-control-lg bg-dark text-white border-secondary" placeholder="client@exemple.com">
+            </div>
+
+            <button type="button" class="btn btn-success btn-lg w-100 rounded-pill py-3 fw-bold" onclick="initiateKioskPayment()">
+              Confirmer et lancer le paiement &rarr;
+            </button>
+          </div>
+
+          <!-- Étape 2 : Attente & Simulateur -->
+          <div id="payStepWait" class="text-center py-3" style="display: none;">
+            <div class="spinner-border text-success mb-3" style="width: 3rem; height: 3rem;"></div>
+            <h4 class="fw-bold mb-2" id="payWaitTitle">Paiement en cours...</h4>
+            <p class="text-secondary mb-3" id="payWaitInstructions"></p>
+            <div class="p-3 rounded-3 mb-4" style="background: rgba(255,255,255,0.05);">
+              <small class="text-secondary d-block">Référence transaction</small>
+              <strong class="fs-5 font-monospace text-warning" id="payRefDisplay"></strong>
+            </div>
+
+            <div id="simControls" class="border border-secondary border-opacity-50 rounded-4 p-3">
+              <small class="text-info d-block mb-2 fw-bold"><i class="bi bi-cpu me-1"></i>Mode Prestataire Simulé (Phase 4)</small>
+              <div class="d-flex justify-content-center gap-2">
+                <button type="button" class="btn btn-success rounded-pill px-4 fw-bold" onclick="simulateWebhook('payment.success')">
+                  <i class="bi bi-check-circle me-1"></i> Simuler Succès
+                </button>
+                <button type="button" class="btn btn-danger rounded-pill px-4 fw-bold" onclick="simulateWebhook('payment.failed')">
+                  <i class="bi bi-x-circle me-1"></i> Simuler Échec
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Étape 3 : Succès & Facture -->
+          <div id="payStepSuccess" class="text-center py-3" style="display: none;">
+            <i class="bi bi-check-circle-fill text-success" style="font-size: 4rem;"></i>
+            <h3 class="fw-bold mt-2">Paiement Confirmé !</h3>
+            <p class="text-secondary mb-3">Votre commande a été transmise en cuisine et est en cours de préparation.</p>
+            <div class="p-3 rounded-3 mb-4" style="background: rgba(16, 185, 129, 0.12); border: 1px dashed #10B981;">
+              <div>Facture : <strong id="payInvoiceNum"></strong></div>
+              <div>Commande : <strong id="payOrderNum"></strong></div>
+            </div>
+            <div class="d-grid gap-2">
+              <a id="btnDownloadInvoice" href="#" target="_blank" class="btn btn-outline-light btn-lg rounded-pill">
+                <i class="bi bi-file-earmark-pdf me-2"></i> Voir / Télécharger la facture
+              </a>
+              <button type="button" class="btn btn-success btn-lg rounded-pill fw-bold" data-bs-dismiss="modal" onclick="cart=[]; recalculerPanierServeur();">
+                Terminer
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
   <script>
     // Configuration & Session
@@ -630,9 +730,105 @@
       }
     }
 
+    let selectedPayMethod = 'momo_mtn';
+    let activePayRef = '';
+    let payPollTimer = null;
+
+    function selectPayMethod(method, btn) {
+      selectedPayMethod = method;
+      document.querySelectorAll('.pay-method-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      document.getElementById('payPhoneGroup').style.display = (method === 'momo_mtn' || method === 'momo_orange') ? 'block' : 'none';
+    }
+
     function validateOrder() {
-      // Préparation de l'étape 4 (Paiement)
-      alert("Commande prête pour le paiement (" + document.getElementById('cartTotal').textContent + ").\nÉtape suivante : Phase 4 (Paiement Mobile Money / Espèces).");
+      document.getElementById('payModalTotal').textContent = document.getElementById('cartTotal').textContent;
+      document.getElementById('payStepSelect').style.display = 'block';
+      document.getElementById('payStepWait').style.display = 'none';
+      document.getElementById('payStepSuccess').style.display = 'none';
+      new bootstrap.Modal(document.getElementById('modalPaiement')).show();
+    }
+
+    async function initiateKioskPayment() {
+      const phone = document.getElementById('payPhoneInput').value.trim();
+      const email = document.getElementById('payEmailInput').value.trim();
+
+      try {
+        const res = await fetch('api/kiosk/paiement/initier', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            session_token: sessionToken,
+            methode: selectedPayMethod,
+            telephone: phone,
+            email: email,
+            items: cart
+          })
+        });
+        const json = await res.json();
+        if (!json.success) {
+          alert(json.error || 'Impossible d\'initier le paiement.');
+          return;
+        }
+
+        activePayRef = json.data.reference_externe;
+        document.getElementById('payStepSelect').style.display = 'none';
+        document.getElementById('payStepWait').style.display = 'block';
+        document.getElementById('payWaitInstructions').textContent = json.data.instructions || '';
+        document.getElementById('payRefDisplay').textContent = activePayRef;
+        document.getElementById('simControls').style.display = (selectedPayMethod === 'especes') ? 'none' : 'block';
+
+        if (payPollTimer) clearInterval(payPollTimer);
+        payPollTimer = setInterval(pollPaymentStatus, 2500);
+      } catch (e) {
+        alert('Erreur réseau lors du paiement.');
+      }
+    }
+
+    async function pollPaymentStatus() {
+      if (!activePayRef) return;
+      try {
+        const res = await fetch('api/kiosk/paiement/statut?ref=' + encodeURIComponent(activePayRef));
+        const json = await res.json();
+        if (json.success && json.data) {
+          if (json.data.statut === 'confirme') {
+            clearInterval(payPollTimer);
+            showPaymentSuccess(json.data);
+          } else if (json.data.statut === 'echoue') {
+            clearInterval(payPollTimer);
+            alert('Le paiement a échoué. Vous pouvez réessayer.');
+            document.getElementById('payStepWait').style.display = 'none';
+            document.getElementById('payStepSelect').style.display = 'block';
+          }
+        }
+      } catch (e) { }
+    }
+
+    async function simulateWebhook(event) {
+      if (!activePayRef) return;
+      const res = await fetch('api/kiosk/paiement/simuler', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reference_externe: activePayRef, event: event })
+      });
+      const json = await res.json();
+      if (json.success && event === 'payment.success') {
+        clearInterval(payPollTimer);
+        showPaymentSuccess(json.data);
+      } else if (!json.success || event !== 'payment.success') {
+        clearInterval(payPollTimer);
+        alert('Paiement simulé refusé.');
+        document.getElementById('payStepWait').style.display = 'none';
+        document.getElementById('payStepSelect').style.display = 'block';
+      }
+    }
+
+    function showPaymentSuccess(data) {
+      document.getElementById('payStepWait').style.display = 'none';
+      document.getElementById('payStepSuccess').style.display = 'block';
+      document.getElementById('payInvoiceNum').textContent = data.numero_facture || '-';
+      document.getElementById('payOrderNum').textContent = data.numero_commande || '-';
+      document.getElementById('btnDownloadInvoice').href = 'api/kiosk/facture?num=' + encodeURIComponent(data.numero_facture || '');
     }
 
     async function checkActiveSession() {
