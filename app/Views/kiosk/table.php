@@ -240,6 +240,11 @@
         <span id="txtBtnCallServer">Appeler serveur</span>
       </button>
 
+      <!-- Bouton Fin de repas & Sondage (Phase 5) -->
+      <button class="btn btn-outline-info rounded-pill px-3 py-2 fw-bold" style="min-height: 48px;" onclick="openEndMealModal()">
+        <i class="bi bi-flag-checkered me-1"></i> Fin de repas
+      </button>
+
       <!-- Toggle Langue FR/EN -->
       <button class="btn btn-outline-light rounded-pill px-3 py-2 fw-semibold" style="min-height: 48px;" onclick="toggleLanguage()">
         <span id="langFlag">🇬🇧 English</span>
@@ -829,6 +834,29 @@
       document.getElementById('payInvoiceNum').textContent = data.numero_facture || '-';
       document.getElementById('payOrderNum').textContent = data.numero_commande || '-';
       document.getElementById('btnDownloadInvoice').href = 'api/kiosk/facture?num=' + encodeURIComponent(data.numero_facture || '');
+    }
+
+    async function openEndMealModal() {
+      const note = prompt("Merci pour votre visite !\nDonnez-nous une note de 1 à 5 étoiles (optionnel) :", "5");
+      if (note === null) return;
+      const rating = Math.max(1, Math.min(5, parseInt(note, 10) || 5));
+      try {
+        const res = await fetch('api/kiosk/terminer-repas', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_token: sessionToken, note_satisfaction: rating })
+        });
+        const json = await res.json();
+        if (json.success) {
+          alert(`Repas terminé ! Total session : ${new Intl.NumberFormat('fr-FR').format(json.data.total_recap)} FCFA (${json.data.numero_recap}).\nÀ bientôt !`);
+          document.getElementById('standbyScreen').style.display = 'flex';
+          sessionToken = '';
+        } else {
+          alert(json.error || 'Erreur lors de la clôture.');
+        }
+      } catch (e) {
+        alert('Erreur de connexion.');
+      }
     }
 
     async function checkActiveSession() {

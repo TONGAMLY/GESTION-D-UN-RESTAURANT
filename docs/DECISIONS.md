@@ -24,3 +24,4 @@
 | 2026-11-30 | Phase 4 | Validation espèces | **Option A** : validation autorisée pour `caissier` ET `gerant`, avec journalisation de `valide_par`. |
 | 2026-11-30 | Phase 4 | Paiement en cours > 5 min | **AUCUN** auto-remboursement/réattribution : le Gérant est notifié après 5 min et décide manuellement si la table passe à `occupied` ou `free`. |
 | 2026-11-30 | Phase 4 | Factures | **Options A & B** : enregistrement en base + génération fichier facture (`storage/factures/`) + e-mail non bloquant + téléchargement direct tablette. |
+| 2026-11-30 | Phase 5 | Désactivation anciennes routes | Anciens liens « Salle » et « Prendre une commande » conservés actifs en attente de validation explicite du nouveau parcours par le propriétaire. |

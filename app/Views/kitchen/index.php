@@ -273,6 +273,12 @@ $authUser = $authUser ?? \App\Core\Session::getUser();
           <?php endif; ?>
 
           <div class="btn-group btn-group-sm" role="group">
+            <button type="button" class="btn btn-outline-success active btn-kds-poste" data-poste="tous">Tous postes</button>
+            <button type="button" class="btn btn-outline-success btn-kds-poste" data-poste="cuisine">Cuisine</button>
+            <button type="button" class="btn btn-outline-success btn-kds-poste" data-poste="bar">Bar</button>
+          </div>
+
+          <div class="btn-group btn-group-sm" role="group">
             <button type="button" class="btn btn-outline-secondary active btn-kds-filter" data-filter="all">Tous</button>
             <button type="button" class="btn btn-outline-secondary btn-kds-filter" data-filter="urgent">Urgents (&gt;15m)</button>
           </div>
@@ -386,9 +392,14 @@ $authUser = $authUser ?? \App\Core\Session::getUser();
         tables.forEach(t => tableMap[t.number] = t);
 
         // Scope cuisinier : Portée de la brigade ou de son propre plan de travail
-        let filteredOrders = orders;
+        let filteredOrders = orders.filter(o => o.isPaid !== false);
         if (currentCookScope === 'mine' && window.dmCurrentUser && window.dmCurrentUser.id) {
-          filteredOrders = orders.filter(o => o.cookId && Number(o.cookId) === Number(window.dmCurrentUser.id));
+          filteredOrders = filteredOrders.filter(o => o.cookId && Number(o.cookId) === Number(window.dmCurrentUser.id));
+        }
+
+        // Filtre par poste (Cuisine / Bar)
+        if (window.currentKdsPoste && window.currentKdsPoste !== 'tous') {
+          filteredOrders = filteredOrders.filter(o => (o.items || []).some(it => (it.poste || 'cuisine') === window.currentKdsPoste));
         }
 
         // Filtrage des commandes de cuisine actives
@@ -687,6 +698,15 @@ $authUser = $authUser ?? \App\Core\Session::getUser();
 
       // Écoute des événements locaux
       window.addEventListener('dm:store:updated', renderKdsTickets);
+
+      // Filtre par poste (Tous / Cuisine / Bar)
+      window.currentKdsPoste = 'tous';
+      $(document).on('click', '.btn-kds-poste', function() {
+        $('.btn-kds-poste').removeClass('active');
+        $(this).addClass('active');
+        window.currentKdsPoste = $(this).data('poste');
+        renderKdsTickets();
+      });
 
       // Polling actif toutes les 3 secondes (temps réel continu sans actualiser le navigateur)
       pollKitchenOrders();

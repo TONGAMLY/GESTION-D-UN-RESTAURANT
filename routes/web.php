@@ -118,3 +118,14 @@ $router->post('/api/payment/webhook', 'PaymentController@webhook');
 $router->post('/api/cashier/valider-especes', 'PaymentController@validerEspeces', ['caissier', 'gerant']);
 $router->get('/api/gerant/paiements-tardifs', 'PaymentController@paiementsTardifs', 'gerant');
 $router->post('/api/gerant/paiement-decision', 'PaymentController@decisionGerant', 'gerant');
+
+// ---------------------------------------------------------------------------
+// 5. Cuisine, Bar, Service & Nettoyage (Phase 5)
+// ---------------------------------------------------------------------------
+$router->get('/api/kitchen/orders', 'KitchenController@orders', ['cuisinier', 'gerant']);
+$router->post('/api/kitchen/ligne-prete', 'KitchenController@lignePrete', ['cuisinier', 'gerant']);
+$router->get('/api/serveur/dashboard', 'KitchenController@serveurDashboard', ['serveur', 'gerant']);
+$router->post('/api/serveur/ligne-servie', 'KitchenController@ligneServie', ['serveur', 'gerant']);
+$router->post('/api/serveur/appel-traite', 'KitchenController@appelTraite', ['serveur', 'gerant']);
+$router->post('/api/serveur/nettoyer-table', 'KitchenController@nettoyerTable', ['serveur', 'gerant']);
+$router->post('/api/kiosk/terminer-repas', 'KitchenController@terminerRepas');

@@ -22,7 +22,7 @@ class OrderLine
         $placeholders = implode(',', array_fill(0, count($orderIds), '?'));
 
         $lineStmt = $pdo->prepare("
-            SELECT lc.*, p.nom AS plat_nom, p.code_plat
+            SELECT lc.*, p.nom AS plat_nom, p.code_plat, p.temps_prep_min
             FROM ligne_commande lc
             JOIN plat p ON lc.plat_id = p.id
             WHERE lc.commande_id IN ($placeholders)
@@ -34,12 +34,16 @@ class OrderLine
         $linesByOrder = [];
         foreach ($allLines as $line) {
             $linesByOrder[$line['commande_id']][] = [
-                'id'     => $line['code_plat'],
-                'dishId' => (int)$line['plat_id'],
-                'name'   => $line['plat_nom'],
-                'qty'    => (int)$line['quantite'],
-                'price'  => (float)$line['prix_unitaire'],
-                'note'   => $line['note_cuisson'] ?? ''
+                'lineId'      => (int)$line['id'],
+                'id'          => $line['code_plat'],
+                'dishId'      => (int)$line['plat_id'],
+                'name'        => $line['nom_plat_copie'] ?: $line['plat_nom'],
+                'poste'       => $line['poste'] ?? 'cuisine',
+                'statutLigne' => $line['statut_ligne'] ?? 'a_preparer',
+                'prepTimeMin' => (int)($line['temps_prep_min'] ?? 15),
+                'qty'         => (int)$line['quantite'],
+                'price'       => (float)$line['prix_unitaire'],
+                'note'        => $line['note_cuisson'] ?? ''
             ];
         }
 
