@@ -117,13 +117,16 @@ class Order
         $tableNum = (int)($input['tableNumber'] ?? $input['table'] ?? 0);
         $tableIdCode = trim((string)($input['tableId'] ?? ('T' . $tableNum)));
         $items = $input['items'] ?? [];
-        $subtotal = (float)($input['subtotal'] ?? 0);
-        $total = (float)($input['total'] ?? $subtotal);
-        $serverName = $input['serverName'] ?? 'Jean-Paul Mbida';
+        $serverName = trim((string)($input['serverName'] ?? ''));
 
         if ($tableNum <= 0 || empty($items)) {
             throw new Exception('Veuillez sélectionner une table et au moins un plat.', 400);
         }
+
+        // Résolution des plats et calcul strict des prix côté serveur
+        $resolved = OrderLine::resolveItems($items, true);
+        $subtotal = $resolved['subtotal'];
+        $total = $resolved['total'];
 
         $pdo->beginTransaction();
         try {
@@ -136,11 +139,23 @@ class Order
                 throw new Exception("Table {$tableNum} introuvable.", 404);
             }
 
-            $serverId = (int)($input['serverId'] ?? ($authUser && $authUser['role'] === 'serveur' ? $authUser['id'] : 0));
-            if (!$serverId) {
-                $sStmt = $pdo->prepare('SELECT id FROM utilisateur WHERE nom_complet LIKE ? AND role = "serveur" LIMIT 1');
+            // Identification stricte du serveur (aucune valeur de secours)
+            $serverId = 0;
+            if ($authUser && ($authUser['role'] ?? '') === 'serveur') {
+                $serverId = (int)$authUser['id'];
+            } elseif (!empty($input['serverId'])) {
+                $sStmt = $pdo->prepare('SELECT id FROM utilisateur WHERE id = ? AND role = "serveur" AND actif = 1 LIMIT 1');
+                $sStmt->execute([(int)$input['serverId']]);
+                $serverId = (int)$sStmt->fetchColumn();
+            } elseif ($serverName !== '') {
+                $sStmt = $pdo->prepare('SELECT id FROM utilisateur WHERE nom_complet LIKE ? AND role = "serveur" AND actif = 1 LIMIT 1');
                 $sStmt->execute(['%' . $serverName . '%']);
-                $serverId = $sStmt->fetchColumn() ?: 2;
+                $serverId = (int)$sStmt->fetchColumn();
+            }
+
+            if ($serverId <= 0) {
+                $pdo->rollBack();
+                throw new Exception('Serveur introuvable ou non autorisé.', 400);
             }
 
             $cookId = !empty($input['cookId']) ? (int)$input['cookId'] : null;
@@ -162,19 +177,21 @@ class Order
                 }
             }
 
-            $countStmt = $pdo->query('SELECT COUNT(*) FROM commande');
-            $nextNum = (int)$countStmt->fetchColumn() + 101;
-            $orderNumber = 'CMD-' . str_pad((string)$nextNum, 4, '0', STR_PAD_LEFT);
-
+            // Génération sans doublon basée sur l'ID auto-incrémenté
+            $tempOrderNumber = 'TMP-' . bin2hex(random_bytes(8));
             $nbCouverts = max(1, (int)($input['nbCouverts'] ?? $input['nb_couverts'] ?? 1));
             $insCmd = $pdo->prepare('
                 INSERT INTO commande (numero_commande, table_resto_id, serveur_id, cuisinier_id, statut, nb_couverts, sous_total, total, envoye_caisse)
                 VALUES (?, ?, ?, ?, "en_attente", ?, ?, ?, 0)
             ');
-            $insCmd->execute([$orderNumber, $table['id'], $serverId, $cookId, $nbCouverts, $subtotal, $total]);
+            $insCmd->execute([$tempOrderNumber, $table['id'], $serverId, $cookId, $nbCouverts, $subtotal, $total]);
             $orderId = (int)$pdo->lastInsertId();
 
-            OrderLine::insertForOrder($orderId, $items, true);
+            $orderNumber = 'CMD-' . str_pad((string)(100 + $orderId), 4, '0', STR_PAD_LEFT);
+            $updNum = $pdo->prepare('UPDATE commande SET numero_commande = ? WHERE id = ?');
+            $updNum->execute([$orderNumber, $orderId]);
+
+            OrderLine::insertResolvedLines($orderId, $resolved['items']);
 
             $updTable = $pdo->prepare('UPDATE table_resto SET statut = "occupied" WHERE id = ?');
             $updTable->execute([$table['id']]);
@@ -216,12 +233,15 @@ class Order
         $rawOrderId = $input['orderId'] ?? $input['id'] ?? '';
         $orderDbId = (int)str_replace('cmd-', '', (string)$rawOrderId);
         $items = $input['items'] ?? [];
-        $subtotal = (float)($input['subtotal'] ?? 0);
-        $total = (float)($input['total'] ?? $subtotal);
 
         if ($orderDbId <= 0 || empty($items)) {
             throw new Exception('Données de commande invalides.', 400);
         }
+
+        // Résolution des plats et calcul strict des prix côté serveur
+        $resolved = OrderLine::resolveItems($items, true);
+        $subtotal = $resolved['subtotal'];
+        $total = $resolved['total'];
 
         $pdo->beginTransaction();
         try {
@@ -250,7 +270,7 @@ class Order
             }
 
             OrderLine::deleteByOrderId($orderDbId);
-            OrderLine::insertForOrder($orderDbId, $items, false);
+            OrderLine::insertResolvedLines($orderDbId, $resolved['items']);
 
             $notif = $pdo->prepare('
                 INSERT INTO notification (role_destinataire, titre, message, commande_id, table_numero, lien, type)

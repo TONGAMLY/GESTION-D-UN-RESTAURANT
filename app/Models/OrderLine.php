@@ -57,9 +57,65 @@ class OrderLine
     }
 
     /**
-     * Insère les lignes d'une commande
+     * Valide les plats en base, lit leurs prix officiels et calcule le total côté serveur.
+     * Ignore tout prix ou total transmis par le navigateur.
      */
-    public static function insertForOrder(int $orderId, array $items, bool $useDishId = true): void
+    public static function resolveItems(array $items, bool $useDishId = true): array
+    {
+        $pdo = Database::getPdo();
+        $resolved = [];
+        $subtotal = 0.0;
+
+        foreach ($items as $item) {
+            $dishCode = trim((string)($item['id'] ?? $item['code'] ?? ''));
+            $dishId = !empty($item['dishId']) ? (int)$item['dishId'] : 0;
+            $dishName = trim((string)($item['name'] ?? ''));
+            $qty = max(1, (int)($item['qty'] ?? 1));
+            $note = trim((string)($item['note'] ?? ''));
+
+            $plat = null;
+            if ($useDishId && $dishId > 0) {
+                $pStmt = $pdo->prepare('SELECT id, nom, prix, disponible, actif FROM plat WHERE id = ? LIMIT 1');
+                $pStmt->execute([$dishId]);
+                $plat = $pStmt->fetch();
+            }
+            if (!$plat && ($dishCode !== '' || $dishName !== '')) {
+                $pStmt = $pdo->prepare('SELECT id, nom, prix, disponible, actif FROM plat WHERE code_plat = ? OR nom = ? LIMIT 1');
+                $pStmt->execute([$dishCode, $dishName]);
+                $plat = $pStmt->fetch();
+            }
+
+            if (!$plat) {
+                throw new \Exception('Plat introuvable dans la carte.', 400);
+            }
+            if ((int)$plat['actif'] !== 1 || (int)$plat['disponible'] !== 1) {
+                throw new \Exception("Le plat « {$plat['nom']} » est actuellement indisponible.", 400);
+            }
+
+            $unitPrice = (float)$plat['prix'];
+            $lineTotal = $unitPrice * $qty;
+            $subtotal += $lineTotal;
+
+            $resolved[] = [
+                'plat_id'       => (int)$plat['id'],
+                'quantite'      => $qty,
+                'prix_unitaire' => $unitPrice,
+                'total_ligne'   => $lineTotal,
+                'note_cuisson'  => $note,
+            ];
+        }
+
+        return [
+            'items'    => $resolved,
+            'subtotal' => $subtotal,
+            'total'    => $subtotal,
+        ];
+    }
+
+    /**
+     * Insère des lignes déjà résolues et tarifées côté serveur
+     */
+    public static function insertResolvedLines(int $orderId, array $resolvedItems): void
     {
         $pdo = Database::getPdo();
         $insLine = $pdo->prepare('
@@ -67,28 +123,24 @@ class OrderLine
             VALUES (?, ?, ?, ?, ?, ?)
         ');
 
-        foreach ($items as $item) {
-            $dishCode = $item['id'] ?? $item['code'] ?? '';
-            $dishId = !empty($item['dishId']) ? (int)$item['dishId'] : 0;
-            $dishName = $item['name'] ?? '';
-            $qty = max(1, (int)($item['qty'] ?? 1));
-            $price = (float)($item['price'] ?? 0);
-            $note = $item['note'] ?? '';
-
-            $platId = null;
-            if ($useDishId && $dishId > 0) {
-                $pStmt = $pdo->prepare('SELECT id FROM plat WHERE id = ? LIMIT 1');
-                $pStmt->execute([$dishId]);
-                $platId = $pStmt->fetchColumn();
-            }
-            if (!$platId) {
-                $pStmt = $pdo->prepare('SELECT id FROM plat WHERE code_plat = ? OR nom = ? LIMIT 1');
-                $pStmt->execute([$dishCode, $dishName]);
-                $platId = $pStmt->fetchColumn() ?: 1;
-            }
-
-            $lineTotal = $price * $qty;
-            $insLine->execute([$orderId, $platId, $qty, $price, $lineTotal, $note]);
+        foreach ($resolvedItems as $line) {
+            $insLine->execute([
+                $orderId,
+                $line['plat_id'],
+                $line['quantite'],
+                $line['prix_unitaire'],
+                $line['total_ligne'],
+                $line['note_cuisson'],
+            ]);
         }
+    }
+
+    /**
+     * Insère les lignes d'une commande (avec résolution et tarification côté serveur)
+     */
+    public static function insertForOrder(int $orderId, array $items, bool $useDishId = true): void
+    {
+        $resolved = self::resolveItems($items, $useDishId);
+        self::insertResolvedLines($orderId, $resolved['items']);
     }
 }
