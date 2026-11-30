@@ -32,6 +32,22 @@ class TableController extends Controller
     }
 
     /**
+     * Point d'accès JSON etat-salle avec compteur version_salle et paramètre ?depuis=
+     * Exécute l'expiration paresseuse des sessions à chaque appel.
+     * Réponse ultra-légère (< 200 octets) si aucun changement depuis la version demandée.
+     */
+    public function roomState(Request $request): void
+    {
+        $sinceVersion = (int)$request->query('depuis', 0);
+        $data = RestaurantTable::getRoomState($sinceVersion);
+
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-cache, no-store, must-revalidate');
+        echo json_encode($data, JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    /**
      * Gestionnaire unifié de l'API Tables & Plan de Salle
      */
     public function handleApi(Request $request): void
@@ -54,6 +70,11 @@ class TableController extends Controller
 
         try {
             // 1. LISTE DES TABLES ET ÉTAT DE SERVICE EN SALLE (GET)
+            if ($method === 'GET' && ($action === 'etat_salle' || $action === 'etat-salle')) {
+                $this->roomState($request);
+                return;
+            }
+
             if ($method === 'GET' && empty($action)) {
                 $tables = RestaurantTable::getAll();
                 $this->success(['tables' => $tables]);

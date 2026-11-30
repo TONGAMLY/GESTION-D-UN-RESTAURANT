@@ -58,6 +58,9 @@ $router->match(['GET', 'POST'], '/api/dishes.php', 'DishController@handleApi');
 // API Tables & Plan de Salle
 $router->match(['GET', 'POST'], '/api/tables', 'TableController@handleApi');
 $router->match(['GET', 'POST'], '/api/tables.php', 'TableController@handleApi');
+$router->get('/api/etat-salle', 'TableController@roomState');
+$router->get('/api/salle/etat', 'TableController@roomState');
+$router->get('/salle', 'TableController@serverRoom', ['gerant', 'serveur']);
 
 // API Utilisateurs & Équipe
 $router->match(['GET', 'POST'], '/api/users', 'UserController@handleApi');

@@ -596,18 +596,33 @@ a:hover {
 }
 
 .dm-legend-dot.free {
-  background: var(--dm-olive-accent);
-  border: 2px solid var(--dm-olive-main);
+  background: #10B981;
+  border: 2px solid #047857;
+}
+
+.dm-legend-dot.assigning {
+  background: #F59E0B;
+  border: 2px solid #B45309;
 }
 
 .dm-legend-dot.occupied {
-  background: #FF7A45;
-  border: 2px solid var(--dm-occupied);
+  background: #3B82F6;
+  border: 2px solid #1D4ED8;
+}
+
+.dm-legend-dot.cleaning {
+  background: #EA580C;
+  border: 2px solid #9A3412;
+}
+
+.dm-legend-dot.out_of_service {
+  background: #6B7280;
+  border: 2px solid #374151;
 }
 
 .dm-legend-dot.ready {
-  background: #52C41A;
-  border: 2px solid #237804;
+  background: #3B82F6;
+  border: 2px solid #1D4ED8;
 }
 
 .dm-legend-dot.bill {
@@ -2124,30 +2139,68 @@ a:hover {
   min-height: 82px;
 }
 
-/* Statuts visuels */
+/* Statuts visuels v2 (5 couleurs réglementaires) */
 .dm-arch-table.is-free {
-  border-color: #6F871E;
-  background: #F8FAF0;
+  border-color: #10B981;
+  background: #ECFDF5;
 }
 
 .dm-arch-table.is-free:hover {
-  border-color: #526712;
-  box-shadow: 0 8px 24px rgba(111, 135, 30, 0.28);
+  border-color: #059669;
+  box-shadow: 0 8px 24px rgba(16, 185, 129, 0.25);
+}
+
+.dm-arch-table.is-assigning {
+  border-color: #F59E0B;
+  background: #FFFBEB;
+  animation: tableAssigningPulse 2s infinite;
+}
+
+.dm-arch-table.is-assigning:hover {
+  border-color: #D97706;
+  box-shadow: 0 8px 24px rgba(245, 158, 11, 0.28);
+}
+
+@keyframes tableAssigningPulse {
+  0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+  70% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
 }
 
 .dm-arch-table.is-occupied {
-  border-color: #A11F0C;
-  background: #FFF5F2;
+  border-color: #3B82F6;
+  background: #EFF6FF;
 }
 
 .dm-arch-table.is-occupied:hover {
-  border-color: #7E1506;
-  box-shadow: 0 8px 24px rgba(161, 31, 12, 0.28);
+  border-color: #2563EB;
+  box-shadow: 0 8px 24px rgba(59, 130, 246, 0.25);
+}
+
+.dm-arch-table.is-cleaning {
+  border-color: #EA580C;
+  background: #FFF7ED;
+}
+
+.dm-arch-table.is-cleaning:hover {
+  border-color: #C2410C;
+  box-shadow: 0 8px 24px rgba(234, 88, 12, 0.25);
+}
+
+.dm-arch-table.is-out_of_service {
+  border-color: #6B7280;
+  background: #F3F4F6;
+  opacity: 0.75;
+}
+
+.dm-arch-table.is-out_of_service:hover {
+  border-color: #4B5563;
+  box-shadow: 0 4px 12px rgba(107, 114, 128, 0.2);
 }
 
 .dm-arch-table.is-ready {
-  border-color: #2E7D32;
-  background: #F1F8E9;
+  border-color: #3B82F6;
+  background: #EFF6FF;
   animation: tableReadyPulse 2s infinite;
 }
 
@@ -2187,9 +2240,12 @@ a:hover {
   display: inline-block;
 }
 
-.dm-arch-status-dot.free { background: #6F871E; }
-.dm-arch-status-dot.occupied { background: #A11F0C; }
-.dm-arch-status-dot.ready { background: #2E7D32; }
+.dm-arch-status-dot.free { background: #10B981; }
+.dm-arch-status-dot.assigning { background: #F59E0B; }
+.dm-arch-status-dot.occupied { background: #3B82F6; }
+.dm-arch-status-dot.cleaning { background: #EA580C; }
+.dm-arch-status-dot.out_of_service { background: #6B7280; }
+.dm-arch-status-dot.ready { background: #3B82F6; }
 
 /* Micro-chaises autour de la table */
 .dm-arch-chairs-row {

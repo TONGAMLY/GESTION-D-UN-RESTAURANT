@@ -103,8 +103,11 @@ $authUser = $authUser ?? \App\Core\Session::getUser();
         </a>
       </div>
       <?php else: ?>
-      <div class="col-12 col-md-auto">
-        <span class="badge bg-info-subtle text-info-emphasis border py-2 px-3"><i class="bi bi-eye me-1"></i>Mode consultation : visualisation uniquement</span>
+      <div class="col-12 col-md-auto d-flex align-items-center gap-2">
+        <span class="badge bg-info-subtle text-info-emphasis border py-2 px-3"><i class="bi bi-eye me-1"></i>Supervision Gérant (Lecture seule)</span>
+        <span class="badge bg-success-subtle text-success-emphasis border py-2 px-3" id="liveRoomBadge">
+          <i class="bi bi-broadcast me-1"></i>En direct
+        </span>
       </div>
       <?php endif; ?>
     </div>
@@ -112,18 +115,24 @@ $authUser = $authUser ?? \App\Core\Session::getUser();
     <!-- Sélecteur d'isolation Serveur & Filtres de Statut -->
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
       <div class="dm-room-legend m-0">
-        <span class="small fw-bold text-muted me-1">Filtrer par statut :</span>
+        <span class="small fw-bold text-muted me-1">Statuts :</span>
         <button type="button" class="btn btn-sm btn-dark dm-filter-status active rounded-pill px-3" data-status="all">
           Toutes (<span id="countAll">0</span>)
         </button>
         <button type="button" class="btn btn-sm btn-light border-0 dm-filter-status rounded-pill px-3" data-status="free">
           <span class="dm-legend-dot free me-1"></span>Libres (<span id="countFree">0</span>)
         </button>
+        <button type="button" class="btn btn-sm btn-light border-0 dm-filter-status rounded-pill px-3" data-status="assigning">
+          <span class="dm-legend-dot assigning me-1"></span>Attribution (<span id="countAssigning">0</span>)
+        </button>
         <button type="button" class="btn btn-sm btn-light border-0 dm-filter-status rounded-pill px-3" data-status="occupied">
           <span class="dm-legend-dot occupied me-1"></span>Occupées (<span id="countOccupied">0</span>)
         </button>
-        <button type="button" class="btn btn-sm btn-light border-0 dm-filter-status rounded-pill px-3" data-status="ready">
-          <span class="dm-legend-dot ready me-1"></span>Prêtes à servir (<span id="countReady">0</span>)
+        <button type="button" class="btn btn-sm btn-light border-0 dm-filter-status rounded-pill px-3" data-status="cleaning">
+          <span class="dm-legend-dot cleaning me-1"></span>À nettoyer (<span id="countCleaning">0</span>)
+        </button>
+        <button type="button" class="btn btn-sm btn-light border-0 dm-filter-status rounded-pill px-3" data-status="out_of_service">
+          <span class="dm-legend-dot out_of_service me-1"></span>Hors service (<span id="countOutOfService">0</span>)
         </button>
       </div>
 
@@ -254,15 +263,29 @@ $authUser = $authUser ?? \App\Core\Session::getUser();
         }
       }
 
+      const STATUS_META = {
+        free:           { label: 'Libre',                color: '#10B981', icon: 'bi-check-circle' },
+        assigning:      { label: 'Attribution',          color: '#F59E0B', icon: 'bi-hourglass-split' },
+        occupied:       { label: 'Occupée',              color: '#3B82F6', icon: 'bi-person-fill' },
+        cleaning:       { label: 'À nettoyer',           color: '#EA580C', icon: 'bi-brush' },
+        out_of_service: { label: 'Hors service',         color: '#6B7280', icon: 'bi-slash-circle' }
+      };
+
+      function normalizeStatus(st) {
+        if (st === 'ready') return 'occupied';
+        return STATUS_META[st] ? st : 'free';
+      }
+
       function renderArchTable(table, orders, isDimmed = false) {
         if (!table) return '<div style="width: 100px; height: 80px;"></div>';
         const order = table.currentOrderId ? orders.find(o => o.id === table.currentOrderId) : null;
-        let statusClass = table.status === 'free' ? 'is-free' : (table.status === 'ready' ? 'is-ready' : 'is-occupied');
-        let statusText = table.status === 'free' ? 'Libre' : (table.status === 'ready' ? 'Prête' : 'Occupée');
+        const st = normalizeStatus(table.status || table.statut);
+        const meta = STATUS_META[st];
+        let statusClass = 'is-' + st;
         let shapeClass = table.shape === 'ronde' ? (table.capacity >= 6 ? 'large-round round' : 'round') : (table.shape === 'rectangulaire' ? 'rectangular' : 'square');
         
         let linkUrl = `prise-commande?table=${table.number}`;
-        let titleAttr = `Table ${table.number} (${table.capacity} places) — ${statusText}`;
+        let titleAttr = `Table ${table.number} (${table.capacity} places) — ${meta.label}`;
         if (order) {
           titleAttr += ` — ${order.orderNumber} (${order.serverName})`;
         }
@@ -276,18 +299,22 @@ $authUser = $authUser ?? \App\Core\Session::getUser();
         }
 
         const opacityStyle = isDimmed ? 'opacity: 0.30; filter: grayscale(0.7); pointer-events: none;' : '';
+        const viewOnlyAttr = isViewOnly
+          ? `data-table-num="${table.number}" data-table-status="${st}" style="cursor: pointer;"`
+          : `href="${linkUrl}"`;
 
         return `
           <div class="d-flex flex-column align-items-center" style="${opacityStyle}">
             <div class="dm-arch-chairs-row">${chairsTop}</div>
-            <${isViewOnly ? 'div' : 'a'} ${isViewOnly ? 'style="cursor: default;"' : `href="${linkUrl}"`} class="dm-arch-table ${statusClass} ${shapeClass}" title="${titleAttr}">
+            <${isViewOnly ? 'div' : 'a'} ${viewOnlyAttr} class="dm-arch-table ${statusClass} ${shapeClass} ${isViewOnly ? 'btn-readonly-table-info' : ''}" title="${titleAttr}">
               <div class="dm-arch-table-header">
-                <span class="dm-arch-status-dot ${table.status}"></span>
+                <span class="dm-arch-status-dot ${st}" style="background:${meta.color};"></span>
                 <span class="dm-arch-num">T${table.number}</span>
                 <span class="dm-arch-cap">${table.capacity}p</span>
               </div>
-              <div style="font-size: 0.68rem; font-weight: 700; color: ${table.status === 'free' ? '#2e7d32' : (table.status === 'ready' ? '#15803d' : '#b91c1c')};">
-                ${statusText}
+              <div style="font-size: 0.68rem; font-weight: 700; color: ${meta.color}; display:flex; align-items:center; gap:3px;">
+                <i class="bi ${meta.icon}"></i>
+                <span>${meta.label}</span>
               </div>
               ${order ? `<div style="font-size: 0.62rem; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 90px;">${order.orderNumber}</div>` : ''}
             </${isViewOnly ? 'div' : 'a'}>
@@ -451,41 +478,51 @@ $authUser = $authUser ?? \App\Core\Session::getUser();
         $('#floorplanContainer').html(html);
       }
 
-      async function renderTables() {
-        if (window.dmStore && typeof window.dmStore.fetchTables === 'function') {
+      let currentRoomVersion = 0;
+      let liveTablesOverride = null;
+
+      async function renderTables(skipFetch = false) {
+        if (!skipFetch && window.dmStore && typeof window.dmStore.fetchTables === 'function') {
           await Promise.allSettled([window.dmStore.fetchTables(), window.dmStore.fetchOrders()]);
         }
-        const tables = window.dmStore ? window.dmStore.getTables() : [];
+        let tables = window.dmStore ? window.dmStore.getTables() : [];
+        if (liveTablesOverride) {
+          tables = tables.map(t => {
+            const live = liveTablesOverride.find(l => Number(l.numero) === Number(t.number));
+            if (live) {
+              return { ...t, status: live.statut, statut: live.statut, session: live.session };
+            }
+            return t;
+          });
+        }
         const orders = window.dmStore ? window.dmStore.getOrders() : [];
         const $container = $('#tablesContainer');
         $container.empty();
 
-        let freeCount = 0;
-        let occupiedCount = 0;
-        let readyCount = 0;
+        let counts = { free: 0, assigning: 0, occupied: 0, cleaning: 0, out_of_service: 0 };
 
         tables.forEach(t => {
-          if (t.status === 'free') freeCount++;
-          else if (t.status === 'ready') readyCount++;
-          else occupiedCount++; // "occupied", "bill", etc. regroupées sous Occupée
+          const st = normalizeStatus(t.status);
+          counts[st] = (counts[st] || 0) + 1;
         });
 
         $('#countAll').text(tables.length);
-        $('#countFree').text(freeCount);
-        $('#countOccupied').text(occupiedCount);
-        $('#countReady').text(readyCount);
+        $('#countFree').text(counts.free);
+        $('#countAssigning').text(counts.assigning);
+        $('#countOccupied').text(counts.occupied);
+        $('#countCleaning').text(counts.cleaning);
+        $('#countOutOfService').text(counts.out_of_service);
 
         $('#tableStatsSummary').html(
-          `<i class="bi bi-check2-circle me-1"></i>${freeCount} libres sur ${tables.length}`
+          `<i class="bi bi-check2-circle me-1"></i>${counts.free} libres sur ${tables.length}`
         );
 
         updateNavBadge();
 
-        // Filtrage des tables (Libre, Occupée, Prête + Scope Serveur)
+        // Filtrage des tables selon les 5 statuts v2 + Scope Serveur
         let filtered = tables.filter(t => {
-          if (currentFilterStatus === 'free' && t.status !== 'free') return false;
-          if (currentFilterStatus === 'ready' && t.status !== 'ready') return false;
-          if (currentFilterStatus === 'occupied' && (t.status === 'free' || t.status === 'ready')) return false;
+          const st = normalizeStatus(t.status);
+          if (currentFilterStatus !== 'all' && st !== currentFilterStatus) return false;
 
           const order = t.currentOrderId ? orders.find(o => o.id === t.currentOrderId) : null;
 
@@ -527,30 +564,31 @@ $authUser = $authUser ?? \App\Core\Session::getUser();
 
         filtered.forEach(table => {
           const order = table.currentOrderId ? orders.find(o => o.id === table.currentOrderId) : null;
+          const st = normalizeStatus(table.status);
+          const meta = STATUS_META[st];
           let visualClass = table.shape || 'cap-4';
           let contentHtml = '';
 
-          // 1. TABLE LIBRE : Numéro, capacité, et UN SEUL BOUTON "Prendre la commande"
-          if (table.status === 'free') {
+          if (st === 'free') {
             contentHtml = `
-              <div class="dm-table-card is-free">
+              <div class="dm-table-card is-free" style="border-color:${meta.color};">
                 <div>
                   <div class="dm-table-top-bar">
                     <h3 class="dm-table-number-title">
-                      <i class="bi bi-square text-dm-olive"></i> Table ${table.number}
+                      <i class="bi bi-square" style="color:${meta.color};"></i> Table ${table.number}
                     </h3>
-                    <span class="dm-badge dm-badge-free"><i class="bi bi-check-circle"></i> Libre</span>
+                    <span class="badge rounded-pill" style="background:${meta.color}; color:#fff;"><i class="bi ${meta.icon} me-1"></i>${meta.label}</span>
                   </div>
 
                   <div class="dm-table-visual-wrapper">
-                    <div class="dm-table-visual ${visualClass}">
+                    <div class="dm-table-visual ${visualClass}" style="border-color:${meta.color}; color:${meta.color};">
                       <div class="fs-5">${table.capacity}</div>
                       <div class="dm-table-seats"><i class="bi bi-people-fill"></i> places</div>
                     </div>
                   </div>
 
                   <div class="text-center text-muted small my-2">
-                    <i class="bi bi-shield-check text-dm-olive me-1"></i>Table disponible
+                    <i class="bi bi-shield-check me-1" style="color:${meta.color};"></i>Table disponible
                   </div>
                 </div>
 
@@ -561,69 +599,51 @@ $authUser = $authUser ?? \App\Core\Session::getUser();
                 </div>
               </div>
             `;
-          } else if (table.status === 'ready') {
-            // 2. TABLE PRÊTE À SERVIR : Information et action serveur
-            const orderTotalStr = order ? DineManagerApp.formatFCFA(order.total) : '--';
-            const serverName = order ? order.serverName : 'Service';
-            const itemsSummary = order && order.items ? `${order.items.length} plat(s) prêt(s)` : 'Bons prêts';
-
+          } else if (st === 'assigning' || st === 'cleaning' || st === 'out_of_service') {
             contentHtml = `
-              <div class="dm-table-card is-ready" style="border: 2px solid var(--dm-olive-main); background: #FAFDF2;">
-                <div>
-                  <div class="dm-table-top-bar">
-                    <h3 class="dm-table-number-title text-success">
-                      <i class="bi bi-bell-fill text-dm-olive me-1"></i> Table ${table.number}
-                    </h3>
-                    <span class="dm-badge dm-badge-ready"><i class="bi bi-bell-fill"></i> Prête à servir</span>
-                  </div>
-
-                  <div class="dm-table-visual-wrapper">
-                    <div class="dm-table-visual ${visualClass}">
-                      <div class="fs-6">${table.capacity} p.</div>
-                      <div class="dm-table-seats">${order ? order.orderNumber : ''}</div>
-                    </div>
-                  </div>
-
-                  <div class="dm-table-occupied-info" style="background: rgba(111, 135, 30, 0.1);">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                      <span class="text-muted"><i class="bi bi-person me-1"></i>${serverName}</span>
-                      <span class="badge bg-success text-white py-0 px-2" style="font-size: 0.70rem;">Au passe-plat</span>
-                    </div>
-                    <div class="d-flex justify-content-between align-items-center">
-                      <span class="small fw-bold text-success">${itemsSummary}</span>
-                      <span class="dm-table-amount">${orderTotalStr}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="mt-2">
-                  <button class="dm-btn dm-btn-olive w-100 btn-mark-served" data-order-id="${order ? order.id : ''}">
-                    <i class="bi bi-check2-all me-1"></i>Marquer comme servie
-                  </button>
-                </div>
-              </div>
-            `;
-          } else {
-            // 3. TABLE OCCUPÉE : Affiche plats commandés, bouton "Ajouter" ouvrant le panier pré-rempli
-            const orderTotalStr = order ? DineManagerApp.formatFCFA(order.total) : '--';
-            const serverName = order ? order.serverName : 'Service';
-            const itemsSummary = order && order.items ? `${order.items.length} plat(s) commandé(s)` : 'Commande en cours';
-            const timeAgoStr = order ? DineManagerApp.timeAgo(order.createdAt) : '';
-
-            contentHtml = `
-              <div class="dm-table-card is-occupied">
+              <div class="dm-table-card is-${st}" style="border-color:${meta.color};">
                 <div>
                   <div class="dm-table-top-bar">
                     <h3 class="dm-table-number-title">
                       Table ${table.number}
                     </h3>
-                    <span class="dm-badge dm-badge-occupied"><i class="bi bi-clock-history"></i> Occupée</span>
+                    <span class="badge rounded-pill" style="background:${meta.color}; color:#fff;"><i class="bi ${meta.icon} me-1"></i>${meta.label}</span>
                   </div>
 
                   <div class="dm-table-visual-wrapper">
-                    <div class="dm-table-visual ${visualClass}">
+                    <div class="dm-table-visual ${visualClass}" style="border-color:${meta.color}; color:${meta.color};">
                       <div class="fs-6">${table.capacity} p.</div>
-                      <div class="dm-table-seats">${order ? order.orderNumber : ''}</div>
+                      <div class="dm-table-seats">${table.zone || 'Salle'}</div>
+                    </div>
+                  </div>
+
+                  <div class="text-center text-muted small my-2">
+                    <i class="bi ${meta.icon} me-1" style="color:${meta.color};"></i>${meta.label}
+                  </div>
+                </div>
+              </div>
+            `;
+          } else {
+            // TABLE OCCUPÉE
+            const orderTotalStr = order ? DineManagerApp.formatFCFA(order.total) : '--';
+            const serverName = order ? order.serverName : 'Client / Service';
+            const itemsSummary = order && order.items ? `${order.items.length} plat(s) commandé(s)` : 'Session active';
+            const timeAgoStr = order ? DineManagerApp.timeAgo(order.createdAt) : '';
+
+            contentHtml = `
+              <div class="dm-table-card is-occupied" style="border-color:${meta.color};">
+                <div>
+                  <div class="dm-table-top-bar">
+                    <h3 class="dm-table-number-title">
+                      Table ${table.number}
+                    </h3>
+                    <span class="badge rounded-pill" style="background:${meta.color}; color:#fff;"><i class="bi ${meta.icon} me-1"></i>${meta.label}</span>
+                  </div>
+
+                  <div class="dm-table-visual-wrapper">
+                    <div class="dm-table-visual ${visualClass}" style="border-color:${meta.color}; color:${meta.color};">
+                      <div class="fs-6">${table.capacity} p.</div>
+                      <div class="dm-table-seats">${order ? order.orderNumber : 'En cours'}</div>
                     </div>
                   </div>
 
@@ -660,20 +680,71 @@ $authUser = $authUser ?? \App\Core\Session::getUser();
         }
       }
 
-      // Initialisation
-      renderTables();
+      // -----------------------------------------------------------------------
+      // BOUCLE DE MISE À JOUR EN DIRECT — polling toutes les 2 secondes
+      // Critère : changement visible < 3 s ; réponse sans changement < 200 octets
+      // -----------------------------------------------------------------------
+      let livePollingActive = true;
+      let livePollingTimeout = null;
 
-      // Écoute des mises à jour globales
-      window.addEventListener('dm:store:updated', function() {
-        renderTables();
+      async function pollRoomState() {
+        if (!livePollingActive) return;
+        try {
+          const url = 'api/etat-salle?depuis=' + currentRoomVersion;
+          const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          const data = await response.json();
+
+          if (data.modifie && data.tables) {
+            currentRoomVersion = data.version;
+            liveTablesOverride = data.tables;
+            await renderTables(true);
+          } else if (typeof data.version === 'number' && data.version !== currentRoomVersion) {
+            // version différente mais modifie=false : resynchroniser
+            currentRoomVersion = data.version;
+          }
+        } catch (e) {
+          // Erreur silencieuse : le polling reprend au prochain cycle
+          console.debug('[Salle EN DIRECT] Polling temporairement indisponible', e.message);
+        }
+        livePollingTimeout = setTimeout(pollRoomState, 2000);
+      }
+
+      // Démarrage du polling temps réel après le premier rendu
+      renderTables().then(() => {
+        // Récupérer la version initiale au premier chargement
+        fetch('api/etat-salle?depuis=0', { credentials: 'same-origin', cache: 'no-store' })
+          .then(r => r.json())
+          .then(d => {
+            if (d.version) currentRoomVersion = d.version;
+            if (d.tables) liveTablesOverride = d.tables;
+            pollRoomState();
+          })
+          .catch(() => pollRoomState());
       });
 
-      // Filtres par statut
+      // Arrêt du polling si l'onglet devient inactif (économie de ressources)
+      document.addEventListener('visibilitychange', function() {
+        if (document.hidden) {
+          livePollingActive = false;
+          if (livePollingTimeout) clearTimeout(livePollingTimeout);
+        } else {
+          livePollingActive = true;
+          pollRoomState();
+        }
+      });
+
+      // Écoute des mises à jour globales du store (commandes, etc.)
+      window.addEventListener('dm:store:updated', function() {
+        renderTables(true);
+      });
+
+      // Filtres par statut (5 statuts v2)
       $('.dm-filter-status').on('click', function() {
         $('.dm-filter-status').removeClass('active btn-dark').addClass('btn-light');
         $(this).addClass('active btn-dark').removeClass('btn-light');
         currentFilterStatus = $(this).data('status');
-        renderTables();
+        renderTables(true);
       });
 
       // Scope Serveur (Mes Tables vs Toutes)
@@ -681,13 +752,13 @@ $authUser = $authUser ?? \App\Core\Session::getUser();
         $('.dm-filter-scope').removeClass('active btn-outline-primary').addClass('btn-outline-secondary');
         $(this).addClass('active btn-outline-primary').removeClass('btn-outline-secondary');
         currentScope = $(this).data('scope');
-        renderTables();
+        renderTables(true);
       });
 
       // Barre de recherche
       $('#searchTableInput').on('input', function() {
         searchQuery = $(this).val().toLowerCase().trim();
-        renderTables();
+        renderTables(true);
       });
 
       // Action : Marquer commande comme servie
@@ -698,12 +769,21 @@ $authUser = $authUser ?? \App\Core\Session::getUser();
         if (orderId) {
           try {
             await window.dmStore.updateOrderStatus(orderId, 'servie');
-            DineManagerApp.showToast(`Commande ${orderId} marquée comme servie. Retrouvez-la dans « Mes Commandes » pour l'envoyer en caisse.`, 'success');
+            DineManagerApp.showToast(`Commande ${orderId} marquée comme servie.`, 'success');
             await renderTables();
           } catch (err) {
             DineManagerApp.showToast(err.message || 'Erreur', 'danger');
           }
         }
+      });
+
+      // Gérant en lecture seule : info table au clic
+      $(document).on('click', '.btn-readonly-table-info', function() {
+        if (!isViewOnly) return;
+        const num = $(this).data('table-num');
+        const st  = $(this).data('table-status');
+        const meta = STATUS_META[st] || STATUS_META.free;
+        DineManagerApp.showToast(`Table ${num} — ${meta.label}`, 'info');
       });
 
       // Voir détail de commande modal

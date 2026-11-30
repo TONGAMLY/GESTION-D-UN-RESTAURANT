@@ -11,3 +11,7 @@
 | 2026-11-30 | Phase 1 | Codes de statut | **Option A** : codes validés tels que proposés, `annulee` conservé dans `commande.statut`. |
 | 2026-11-30 | Phase 1 | Politique de reprise des données existantes | **TOUT** : migration complète de toutes les données v1 vers le schéma v2. |
 | 2026-11-30 | Phase 1 | Base de test | Utiliser `dinemanager.sql` comme base du schéma de test. |
+| 2026-11-30 | Phase 2 | Rendu du plan de salle | **Option B** : plan 2D CSS/HTML existant (`.dm-real-floorplan`, `.dm-arch-table`) enrichi des 5 couleurs v2 — pas de Three.js 3D. |
+| 2026-11-30 | Phase 2 | Position des tables dans le plan | **Option A** : zones réelles existantes + colonnes `pos_x/y` comme grille relative. |
+| 2026-11-30 | Phase 2 | Vue gérant salle | Lecture seule (pas de modification de statut depuis la vue gérant en Phase 2). Polling 2s avec pause visibilitychange. |
+| 2026-11-30 | Phase 2 | Alias `ready` → `occupied` | La migration v2 remplace `'ready'` par `'occupied'` dans le ENUM. Le modèle normalise l'alias en lecture pour tolérance des bases non migrées. |

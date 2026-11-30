@@ -201,7 +201,41 @@ $authUser = $authUser ?? \App\Core\Session::getUser();
 
     </div>
 
-    <!-- 3. PLATS LES PLUS DEMANDÉS (Top Ventes) -->
+    <!-- 3. SALLE EN DIRECT — vue de supervision Gérant (lecture seule) -->
+    <div class="row g-3 mb-4">
+      <div class="col-12">
+        <div class="dm-card p-3 p-md-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <div>
+              <h3 class="h5 mb-0 fw-bold"><i class="bi bi-grid-3x3-gap-fill me-2 text-primary"></i>Salle en Direct</h3>
+              <p class="text-muted small mb-0">État des tables en temps réel. Mise à jour automatique toutes les 2 s.</p>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <span class="badge bg-success-subtle text-success-emphasis border" id="dashLiveBadge">
+                <i class="bi bi-broadcast me-1"></i><span id="dashLiveLabel">En direct</span>
+              </span>
+              <a href="serveur" class="btn btn-sm btn-outline-primary"><i class="bi bi-arrows-fullscreen me-1"></i>Vue complète</a>
+            </div>
+          </div>
+
+          <!-- Légende v2 -->
+          <div class="d-flex flex-wrap gap-2 mb-3 small">
+            <span class="badge rounded-pill border" style="background:#ECFDF5; color:#065F46;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#10B981;margin-right:5px;"></span>Libre</span>
+            <span class="badge rounded-pill border" style="background:#FFFBEB; color:#92400E;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#F59E0B;margin-right:5px;"></span>Attribution</span>
+            <span class="badge rounded-pill border" style="background:#EFF6FF; color:#1E40AF;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#3B82F6;margin-right:5px;"></span>Occupée</span>
+            <span class="badge rounded-pill border" style="background:#FFF7ED; color:#9A3412;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#EA580C;margin-right:5px;"></span>À nettoyer</span>
+            <span class="badge rounded-pill border" style="background:#F3F4F6; color:#374151;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#6B7280;margin-right:5px;"></span>Hors service</span>
+          </div>
+
+          <!-- Miniplan de salle -->
+          <div id="dashRoomGrid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(72px,1fr)); gap:10px; min-height:80px;">
+            <div class="text-muted small text-center py-3 w-100"><i class="bi bi-hourglass me-1"></i>Chargement…</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. PLATS LES PLUS DEMANDÉS (Top Ventes) -->
     <div class="row g-3">
       
       <!-- Classement des Plats les plus vendus - Pleine Largeur Épurée -->
@@ -512,6 +546,88 @@ $authUser = $authUser ?? \App\Core\Session::getUser();
 
       // Synchronisation
       window.addEventListener('dm:store:updated', updateDashboard);
+
+      // -----------------------------------------------------------------------
+      // SALLE EN DIRECT — miniplan de supervision gérant (lecture seule)
+      // -----------------------------------------------------------------------
+      const DASH_STATUS_META = {
+        free:           { label: 'Libre',        color: '#10B981', bg: '#ECFDF5', icon: 'bi-check-circle' },
+        assigning:      { label: 'Attribution',  color: '#F59E0B', bg: '#FFFBEB', icon: 'bi-hourglass-split' },
+        occupied:       { label: 'Occupée',      color: '#3B82F6', bg: '#EFF6FF', icon: 'bi-person-fill' },
+        cleaning:       { label: 'À nettoyer',   color: '#EA580C', bg: '#FFF7ED', icon: 'bi-brush' },
+        out_of_service: { label: 'Hors service', color: '#6B7280', bg: '#F3F4F6', icon: 'bi-slash-circle' }
+      };
+
+      function dashNormalizeStatus(st) {
+        if (st === 'ready') return 'occupied';
+        return DASH_STATUS_META[st] ? st : 'free';
+      }
+
+      function renderDashRoom(tables) {
+        if (!tables || !tables.length) {
+          $('#dashRoomGrid').html('<div class="text-muted small text-center py-3 w-100">Aucune table disponible.</div>');
+          return;
+        }
+        const html = tables.map(t => {
+          const st   = dashNormalizeStatus(t.statut || t.status || 'free');
+          const meta = DASH_STATUS_META[st];
+          return `
+            <div title="Table ${t.numero || t.number} — ${meta.label}"
+                 style="background:${meta.bg}; border:2px solid ${meta.color}; border-radius:8px;
+                        padding:6px 4px; text-align:center; cursor:default; min-height:52px;
+                        display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;">
+              <span style="font-size:0.70rem; font-weight:800; color:${meta.color};">T${t.numero || t.number}</span>
+              <i class="bi ${meta.icon}" style="font-size:0.75rem; color:${meta.color};"></i>
+            </div>
+          `;
+        }).join('');
+        $('#dashRoomGrid').html(html);
+      }
+
+      let dashRoomVersion = 0;
+      let dashLiveActive  = true;
+      let dashLiveTimeout = null;
+
+      async function pollDashRoom() {
+        if (!dashLiveActive) return;
+        try {
+          const r = await fetch('api/etat-salle?depuis=' + dashRoomVersion, { credentials: 'same-origin', cache: 'no-store' });
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          const d = await r.json();
+          if (d.modifie && d.tables) {
+            dashRoomVersion = d.version;
+            renderDashRoom(d.tables);
+            $('#dashLiveBadge').removeClass('bg-danger-subtle text-danger-emphasis').addClass('bg-success-subtle text-success-emphasis');
+            $('#dashLiveLabel').text('En direct');
+          } else if (typeof d.version === 'number') {
+            dashRoomVersion = d.version;
+          }
+        } catch (e) {
+          $('#dashLiveBadge').removeClass('bg-success-subtle text-success-emphasis').addClass('bg-danger-subtle text-danger-emphasis');
+          $('#dashLiveLabel').text('Hors ligne');
+        }
+        dashLiveTimeout = setTimeout(pollDashRoom, 2000);
+      }
+
+      // Chargement initial de la salle
+      fetch('api/etat-salle?depuis=0', { credentials: 'same-origin', cache: 'no-store' })
+        .then(r => r.json())
+        .then(d => {
+          if (d.version) dashRoomVersion = d.version;
+          if (d.tables) renderDashRoom(d.tables);
+          pollDashRoom();
+        })
+        .catch(() => pollDashRoom());
+
+      document.addEventListener('visibilitychange', function() {
+        if (document.hidden) {
+          dashLiveActive = false;
+          if (dashLiveTimeout) clearTimeout(dashLiveTimeout);
+        } else {
+          dashLiveActive = true;
+          pollDashRoom();
+        }
+      });
 
       // Initialisation
       updateDashboard();
