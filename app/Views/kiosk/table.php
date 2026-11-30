@@ -366,30 +366,37 @@
               <h2 class="fw-bold text-success m-0" id="payModalTotal">0 FCFA</h2>
             </div>
 
+            <?php if (!empty($modeSecours)): ?>
+              <div class="alert alert-warning py-2 small mb-3">
+                <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                <strong>Mode secours actif :</strong> le paiement numérique est temporairement indisponible. Seul le règlement en espèces au comptoir est accepté.
+              </div>
+            <?php endif; ?>
+
             <div class="row g-2 mb-3">
               <div class="col-6 col-md-3">
-                <button type="button" class="btn btn-outline-warning w-100 py-3 fw-bold pay-method-btn active" data-method="momo_mtn" onclick="selectPayMethod('momo_mtn', this)">
+                <button type="button" class="btn btn-outline-warning w-100 py-3 fw-bold pay-method-btn <?= empty($modeSecours) ? 'active' : '' ?>" data-method="momo_mtn" onclick="selectPayMethod('momo_mtn', this)" <?= !empty($modeSecours) ? 'disabled' : '' ?>>
                   <i class="bi bi-phone d-block fs-3 mb-1"></i> MTN MoMo
                 </button>
               </div>
               <div class="col-6 col-md-3">
-                <button type="button" class="btn btn-outline-warning w-100 py-3 fw-bold pay-method-btn" data-method="momo_orange" onclick="selectPayMethod('momo_orange', this)">
+                <button type="button" class="btn btn-outline-warning w-100 py-3 fw-bold pay-method-btn" data-method="momo_orange" onclick="selectPayMethod('momo_orange', this)" <?= !empty($modeSecours) ? 'disabled' : '' ?>>
                   <i class="bi bi-phone-fill d-block fs-3 mb-1"></i> Orange Money
                 </button>
               </div>
               <div class="col-6 col-md-3">
-                <button type="button" class="btn btn-outline-info w-100 py-3 fw-bold pay-method-btn" data-method="carte" onclick="selectPayMethod('carte', this)">
+                <button type="button" class="btn btn-outline-info w-100 py-3 fw-bold pay-method-btn" data-method="carte" onclick="selectPayMethod('carte', this)" <?= !empty($modeSecours) ? 'disabled' : '' ?>>
                   <i class="bi bi-credit-card d-block fs-3 mb-1"></i> Carte
                 </button>
               </div>
               <div class="col-6 col-md-3">
-                <button type="button" class="btn btn-outline-success w-100 py-3 fw-bold pay-method-btn" data-method="especes" onclick="selectPayMethod('especes', this)">
+                <button type="button" class="btn btn-outline-success w-100 py-3 fw-bold pay-method-btn <?= !empty($modeSecours) ? 'active' : '' ?>" data-method="especes" onclick="selectPayMethod('especes', this)">
                   <i class="bi bi-cash-coin d-block fs-3 mb-1"></i> Espèces
                 </button>
               </div>
             </div>
 
-            <div class="mb-3" id="payPhoneGroup">
+            <div class="mb-3" id="payPhoneGroup" style="display: <?= empty($modeSecours) ? 'block' : 'none' ?>;">
               <label class="form-label fw-semibold">Numéro Mobile Money</label>
               <input type="tel" id="payPhoneInput" class="form-control form-control-lg bg-dark text-white border-secondary" placeholder="Ex: 677000000">
             </div>
@@ -785,7 +792,7 @@
       }
     }
 
-    let selectedPayMethod = 'momo_mtn';
+    let selectedPayMethod = <?= !empty($modeSecours) ? "'especes'" : "'momo_mtn'" ?>;
     let activePayRef = '';
     let payPollTimer = null;
 

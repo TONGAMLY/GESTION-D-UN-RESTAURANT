@@ -94,11 +94,11 @@ class RestaurantTable
         $totalModified = 0;
 
         try {
-            // 1. Expirer les sessions échues (état 'ouverte' ou 'paiement_en_cours' dont expire_a < NOW())
+            // 1. Expirer les sessions échues uniquement si aucun paiement n'est en cours (Section 8.2 & Critère 4)
             $stmtSessions = $pdo->prepare("
                 UPDATE session_table 
                 SET etat = 'expiree', terminee_a = NOW()
-                WHERE etat IN ('ouverte', 'paiement_en_cours')
+                WHERE etat = 'ouverte'
                   AND expire_a < NOW()
             ");
             $stmtSessions->execute();

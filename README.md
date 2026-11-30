@@ -1,31 +1,163 @@
-# GESTION-D-UN-RESTAURANT (DineManager)
-Application web de gestion d'un restaurant réalisée dans le cadre du cours de Base du web.
+# DineManager v2 — Système de gestion d'un restaurant camerounais
 
-# EQUIPE
-- Membre 1 : DJUIDJA WAMBO Anaelle
-- Membre 2 : TONGAMBOU WOUANGO Lyns Privat
-- Membre 3 : SAADJIO NEKUI Leslie Kerole
-- Membre 4 : TCHUINDJO Mael
+**Version :** 2.0.0 (Phase 8 — Fiabilisation & Livraison)  
+**Stack :** PHP 8.2 · MariaDB 10.6 · Apache / XAMPP · Bootstrap 5 · Dompdf · Composer PSR-4
 
 ---
 
-## Architecture MVC
+## Équipe
 
-- **PHP minimal requis** : PHP 8.0+ (testé sous PHP 8.2.12 / XAMPP et compatible o2switch Apache / LiteSpeed)
-- **Autoloading** : PSR-4 via Composer (`"App\\": "app/"`)
+| Nom | Rôle |
+|-----|------|
+| DJUIDJA WAMBO Anaelle | Membre fondateur |
+| TONGAMBOU WOUANGO Lyns Privat | Membre fondateur |
+| SAADJIO NEKUI Leslie Kerole | Membre fondateur |
+| TCHUINDJO Mael | Membre fondateur |
 
-### Structure des dossiers
-- `public/` : Seul dossier exposé au web (`index.php` Front Controller, `.htaccess`, `assets/`).
-- `app/Core/` : Socle MVC (`Router`, `Request`, `Response`, `Controller`, `Database`, `Session`, `Middleware/`).
-- `app/Controllers/` : Contrôleurs par domaine (`AuthController`, `UserController`, `DishController`, `TableController`, `OrderController`, `KitchenController`, `CashierController`, `StatsController`, `HomeController`, `ExportController`, `NotificationController`).
-- `app/Models/` : Modèles PDO (`User`, `PasswordReset`, `Category`, `Dish`, `RestaurantTable`, `Order`, `OrderLine`, `Invoice`, `Notification`).
-- `app/Services/` : Services transversaux (`MailService` avec PHPMailer, `PdfService` avec Dompdf).
-- `app/Views/` : Vues PHP organisées par module + `partials/`.
-- `routes/web.php` : Déclaration centralisée de toutes les routes (pages & API, avec rétrocompatibilité `.php`).
-- `config/` : Configuration (`config.php`, `database.php`, `config.local.php` non versionné).
-- `database/` : Scripts SQL et migrations existants (inchangés).
+---
 
-## Déploiement (XAMPP & o2switch)
-1. Copier `config/config.local.example.php` vers `config/config.local.php` et renseigner les identifiants BDD / SMTP.
-2. Installer les dépendances Composer : `composer install --no-dev` (ou `composer dump-autoload`).
-3. **o2switch (cPanel)** : Pointer la racine du domaine vers le dossier `public/`, ou laisser le `.htaccess` racine rediriger de manière transparente vers `public/`.
+## Présentation
+
+DineManager est une application web MVC de gestion complète d'un restaurant :
+
+- **Libre-service guidé (Kiosk)** — bornes d'accueil et tablettes de table tactiles
+- **Paiements numériques** — MTN Mobile Money, Orange Money, Carte, Espèces (simulés)
+- **Cuisine / KDS** — affichage temps-réel des tickets, statuts, alertes de relance
+- **Caisse** — validation espèces, remises exceptionnelles, factures HTML + PDF
+- **Pilotage gérant** — KPIs, top 10 / flop plats, ventilation horaire, exports CSV / PDF / Word
+- **Promotions** — codes promo et réductions automatiques sur les plats
+- **Mode dégradé** — bascule espèces uniquement en cas de panne réseau/paiement numérique
+
+---
+
+## Architecture
+
+```
+GESTION-D-UN-RESTAURANTK/
+├── public/            ← Seul dossier exposé au web (index.php, .htaccess, assets/)
+├── app/
+│   ├── Controllers/   ← AuthController, KioskController, PaymentController,
+│   │                     KitchenController, CashierController, StatsController…
+│   ├── Core/          ← Router, Request, Response, Controller, Database,
+│   │                     Session, Middleware (Auth, Csrf, Kiosk, RateLimit)
+│   ├── Models/        ← Dish, RestaurantTable, SessionTable, Appareil, Cart,
+│   │                     Promotion, RemiseExceptionnelle, Invoice, PasswordReset…
+│   ├── Services/      ← PaymentService, KitchenService, AnalyticsService,
+│   │                     MailService, ExportController (PDF/CSV/Word)
+│   └── Views/         ← Vues PHP par module (kiosk/, dashboard/, stats/…)
+├── config/
+│   ├── config.php           ← Paramètres par défaut (jamais de secrets)
+│   └── config.local.php     ← SECRETS (non versionné — voir .gitignore)
+├── database/
+│   ├── dinemanager.sql      ← Schéma de base v1
+│   └── migration_v2.sql     ← Migration vers le schéma v2
+├── routes/web.php     ← Toutes les routes (pages & API)
+├── storage/           ← Factures archivées (non versionnées, accès web bloqué)
+│   ├── .htaccess      ← Deny all
+│   └── .gitignore     ← * + !.gitignore
+├── tests/             ← Suites de tests CLI (phases 0 à 8)
+└── docs/
+    ├── AVANCEMENT.md
+    ├── DECISIONS.md
+    └── DEPLOIEMENT_PRODUCTION.md
+```
+
+---
+
+## Prérequis
+
+| Composant | Version minimale |
+|-----------|-----------------|
+| PHP | 8.2 |
+| MariaDB | 10.6 |
+| Apache | 2.4 (mod_rewrite) |
+| Composer | 2.x |
+| Extension PHP | pdo_mysql, mbstring, openssl, fileinfo |
+
+---
+
+## Installation locale (XAMPP)
+
+```bash
+# 1. Cloner le dépôt dans htdocs
+cd C:/xampp/htdocs
+git clone <url> GESTION-D-UN-RESTAURANTK
+cd GESTION-D-UN-RESTAURANTK
+
+# 2. Installer les dépendances
+composer install
+
+# 3. Créer la configuration locale (jamais commitée)
+copy config\config.local.example.php config\config.local.php
+# Éditer config.local.php avec vos identifiants BDD et SMTP
+
+# 4. Créer la base de données
+mysql -u root -p -e "CREATE DATABASE dinemanager_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+mysql -u root -p dinemanager_db < database/dinemanager.sql
+mysql -u root -p dinemanager_db < database/migration_v2.sql
+
+# 5. Créer le répertoire de stockage
+mkdir storage\factures
+
+# 6. Lancer XAMPP Apache et MySQL, puis ouvrir :
+# http://localhost/GESTION-D-UN-RESTAURANTK/
+```
+
+---
+
+## Exécuter les tests
+
+```bash
+# Tests par phase (tous sur dinemanager_test, jamais la production)
+php tests/phase0_test.php
+php tests/phase1_migration_test.php
+php tests/phase2_salle_test.php
+php tests/phase3_kiosk_test.php
+php tests/phase4_paiement_test.php
+php tests/phase5_cycle_test.php
+php tests/phase6_promotions_test.php
+php tests/phase7_stats_test.php
+php tests/phase8_recette_charge_securite_test.php
+```
+
+---
+
+## Rôles et accès
+
+| Rôle | URL d'accès | Droits principaux |
+|------|-------------|-------------------|
+| **Gérant** | `/gerant` | Tout : plats, tables, utilisateurs, promotions, stats, exports, remises exceptionnelles |
+| **Caissier** | `/caisse` | Validation paiements espèces, remises exceptionnelles (plafond 10 %), factures |
+| **Cuisinier** | `/cuisine` | Lecture tickets KDS, marquer plat « prêt » |
+| **Serveur** | `/service` | Marquer plat « servi », terminer repas, valider nettoyage table |
+| **Kiosk / Tablette** | `/kiosk/accueil` | Commande libre-service, paiement, suivi session |
+
+---
+
+## Branches Git
+
+| Branche | Contenu |
+|---------|---------|
+| `main` | Code stable validé |
+| `etape-0-socle` | Socle MVC, routes, auth |
+| `etape-1-donnees` | Modèles, migrations, seeds |
+| `etape-2-salle` | Gestion tables et sessions |
+| `etape-3-kiosk` | Bornes d'accueil et tablettes |
+| `etape-4-paiement` | Mobile Money, Carte, Espèces |
+| `etape-5-cuisine-service` | KDS cuisine, cycle de service |
+| `etape-6-promotions` | Promotions, codes promo, remises |
+| `etape-7-pilotage` | Analytics, exports, rapports |
+| `etape-8-livraison` | Désactivation routes legacy, durcissement sécurité, recette 17 critères |
+
+---
+
+## Déploiement en production
+
+> ⚠️ **Aucun déploiement sans accord écrit du responsable du projet.**  
+> Consulter [`docs/DEPLOIEMENT_PRODUCTION.md`](docs/DEPLOIEMENT_PRODUCTION.md) pour le guide complet.
+
+---
+
+## Licence
+
+Projet académique — © 2026 Équipe DineManager. Tous droits réservés.

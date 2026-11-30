@@ -64,6 +64,7 @@ class KioskController extends Controller
 
         $dishes = Dish::getAll(true); // Plats disponibles uniquement
         $categories = Category::getAll();
+        $modeSecours = SessionTable::getParametreInt('mode_secours', 0) === 1;
 
         $this->view('kiosk/table', [
             'appareil'     => $appareil,
@@ -72,6 +73,7 @@ class KioskController extends Controller
             'sessionToken' => $session ? $session['jeton_session'] : $sessionToken,
             'dishes'       => $dishes,
             'categories'   => $categories,
+            'modeSecours'  => $modeSecours,
             'pageTitle'    => 'Votre Table | DineManager'
         ], null);
     }
