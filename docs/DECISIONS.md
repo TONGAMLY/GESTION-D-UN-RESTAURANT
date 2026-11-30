@@ -25,3 +25,7 @@
 | 2026-11-30 | Phase 4 | Paiement en cours > 5 min | **AUCUN** auto-remboursement/réattribution : le Gérant est notifié après 5 min et décide manuellement si la table passe à `occupied` ou `free`. |
 | 2026-11-30 | Phase 4 | Factures | **Options A & B** : enregistrement en base + génération fichier facture (`storage/factures/`) + e-mail non bloquant + téléchargement direct tablette. |
 | 2026-11-30 | Phase 5 | Désactivation anciennes routes | Anciens liens « Salle » et « Prendre une commande » conservés actifs en attente de validation explicite du nouveau parcours par le propriétaire. |
+| 2026-11-30 | Phase 6 | Règle de cumul des promotions | **Option A** : Meilleure offre uniquement — la promotion la plus avantageuse pour le client l'emporte, les autres sont ignorées sur un même plat. |
+| 2026-11-30 | Phase 6 | Mode des codes promo | **Option A** : Multi-usage global — le code est utilisable de manière illimitée jusqu'à expiration temporelle ou plafond d'utilisations. |
+| 2026-11-30 | Phase 6 | Saisie et validation remise exceptionnelle | **Option A** : Le caissier propose + le gérant valide (avec PIN/mot de passe ou session gérant), traçabilité stricte en BDD avec `gerant_id` et `motif`. |
+| 2026-11-30 | Phase 6 | Format des factures | **Option A** : Facture HTML enrichie (lignes, remises détaillées, TVA) archivée dans `storage/factures/` + conversion PDF automatique via Dompdf. |

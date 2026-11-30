@@ -257,12 +257,13 @@ class KioskController extends Controller
     {
         KioskMiddleware::handle($request, false);
 
-        $input  = $request->input();
-        $items  = is_array($input['items'] ?? null) ? $input['items'] : ($input['lignes'] ?? []);
-        $langue = (string)($input['langue'] ?? 'fr');
+        $input     = $request->input();
+        $items     = is_array($input['items'] ?? null) ? $input['items'] : ($input['lignes'] ?? []);
+        $langue    = (string)($input['langue'] ?? 'fr');
+        $codePromo = !empty($input['code_promo']) ? trim((string)$input['code_promo']) : null;
 
         try {
-            $panier = Cart::calculer($items, $langue);
+            $panier = Cart::calculer($items, $langue, $codePromo);
             $this->success($panier);
         } catch (Exception $e) {
             $code = $e->getCode() >= 400 && $e->getCode() <= 499 ? $e->getCode() : 400;

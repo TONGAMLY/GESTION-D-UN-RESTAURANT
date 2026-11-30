@@ -32,7 +32,8 @@ class PaymentService
         ?string $email,
         array $items,
         string $source = 'table',
-        ?PaymentGatewayInterface $gateway = null
+        ?PaymentGatewayInterface $gateway = null,
+        ?string $codePromo = null
     ): array {
         $allowedMethodes = ['momo_mtn', 'momo_orange', 'carte', 'especes'];
         if (!in_array($methode, $allowedMethodes, true)) {
@@ -45,7 +46,7 @@ class PaymentService
         }
 
         $langue = $session['langue'] ?? 'fr';
-        $panier = Cart::calculer($items, $langue);
+        $panier = Cart::calculer($items, $langue, $codePromo);
         if (empty($panier['articles'])) {
             throw new Exception("Votre panier est vide.", 400);
         }
@@ -75,14 +76,23 @@ class PaymentService
             $statutPaiementCmd = ($methode === 'especes') ? 'attente_especes' : 'paiement_en_cours';
             $tmpRef = 'TMP-' . bin2hex(random_bytes(4));
 
+            $remiseAuto = (float)($panier['remise_auto_montant'] ?? 0);
+            $remiseCode = (float)($panier['remise_code_montant'] ?? 0);
+            $remiseTot  = (float)($panier['remise_totale'] ?? ($remiseAuto + $remiseCode));
+            $codePromoId = !empty($panier['code_promo']['id']) ? (int)$panier['code_promo']['id'] : null;
+
             // 1. Créer la commande (NON visible en cuisine tant que statut_paiement != 'paye')
             $insCmd = $pdo->prepare("
                 INSERT INTO commande (
                     numero_commande, table_resto_id, session_id, serveur_id, source,
-                    statut, statut_paiement, nb_couverts, montant_brut, sous_total, total, date_creation
+                    statut, statut_paiement, nb_couverts, montant_brut,
+                    remise_auto_montant, remise_code_montant, remise_montant, code_promo_id,
+                    sous_total, total, date_creation
                 ) VALUES (
                     ?, ?, ?, NULL, ?,
-                    'en_attente', ?, 1, ?, ?, ?, NOW()
+                    'en_attente', ?, 1, ?,
+                    ?, ?, ?, ?,
+                    ?, ?, NOW()
                 )
             ");
             $insCmd->execute([
@@ -92,6 +102,10 @@ class PaymentService
                 in_array($source, ['accueil', 'table', 'backoffice'], true) ? $source : 'table',
                 $statutPaiementCmd,
                 $panier['total_brut'],
+                $remiseAuto,
+                $remiseCode,
+                $remiseTot,
+                $codePromoId,
                 $panier['total_brut'],
                 $panier['total_net'],
             ]);
@@ -99,13 +113,14 @@ class PaymentService
             $numeroCommande = 'CMD-' . str_pad((string)(100 + $commandeId), 4, '0', STR_PAD_LEFT);
             $pdo->prepare("UPDATE commande SET numero_commande = ? WHERE id = ?")->execute([$numeroCommande, $commandeId]);
 
-            // 2. Insérer les lignes de commande avec le poste (cuisine/bar)
+            // 2. Insérer les lignes de commande avec le poste (cuisine/bar) et promotions
             $stmtPlatPoste = $pdo->prepare("SELECT poste FROM plat WHERE id = ?");
             $insLigne = $pdo->prepare("
                 INSERT INTO ligne_commande (
                     commande_id, plat_id, poste, statut_ligne, nom_plat_copie,
-                    quantite, prix_unitaire, total_ligne, note_cuisson
-                ) VALUES (?, ?, ?, 'a_preparer', ?, ?, ?, ?, ?)
+                    quantite, prix_unitaire, total_ligne, note_cuisson,
+                    promotion_id, remise_ligne_montant
+                ) VALUES (?, ?, ?, 'a_preparer', ?, ?, ?, ?, ?, ?, ?)
             ");
 
             foreach ($panier['articles'] as $art) {
@@ -120,6 +135,8 @@ class PaymentService
                     (float)$art['prix_unitaire'],
                     (float)$art['total_ligne'],
                     $art['remarques'] !== '' ? $art['remarques'] : null,
+                    !empty($art['promotion_id']) ? (int)$art['promotion_id'] : null,
+                    (float)($art['remise_ligne'] ?? 0.0),
                 ]);
             }
 
@@ -358,6 +375,20 @@ class PaymentService
                 $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
             ]);
 
+            // Phase 6 : Incrémenter les utilisations des promotions
+            if (!empty($commande['code_promo_id'])) {
+                \App\Models\Promotion::incrementerUtilisation((int)$commande['code_promo_id']);
+            }
+            $stmtLignesPromos = $pdo->prepare("
+                SELECT DISTINCT promotion_id FROM ligne_commande
+                WHERE commande_id = ? AND promotion_id IS NOT NULL
+            ");
+            $stmtLignesPromos->execute([$commandeId]);
+            $promoIds = $stmtLignesPromos->fetchAll(\PDO::FETCH_COLUMN);
+            foreach ($promoIds as $pId) {
+                \App\Models\Promotion::incrementerUtilisation((int)$pId);
+            }
+
             $pdo->commit();
 
             // 9. Post-commit : génération fichier facture & e-mail tolérant aux erreurs
@@ -545,7 +576,8 @@ class PaymentService
     }
 
     /**
-     * Génère le fichier facture (PDF via Dompdf si présent, sinon HTML archivé dans storage/factures/).
+     * Génère le fichier facture enrichi (HTML conforme + PDF via Dompdf si présent).
+     * Inclut le récapitulatif détaillé des promotions automatiques, code promo et remise exceptionnelle (Critère 16 & Option 4.A).
      */
     private static function genererFichierFacture(int $commandeId, string $numeroFacture, array $commande, array $paiement): string
     {
@@ -555,7 +587,13 @@ class PaymentService
         }
 
         $pdo = Database::getPdo();
-        $stmtLines = $pdo->prepare("SELECT nom_plat_copie, quantite, prix_unitaire, total_ligne FROM ligne_commande WHERE commande_id = ?");
+        $stmtLines = $pdo->prepare("
+            SELECT lc.nom_plat_copie, lc.quantite, lc.prix_unitaire, lc.total_ligne,
+                   lc.remise_ligne_montant, lc.promotion_id, p.nom AS promo_nom
+            FROM ligne_commande lc
+            LEFT JOIN promotion p ON lc.promotion_id = p.id
+            WHERE lc.commande_id = ?
+        ");
         $stmtLines->execute([$commandeId]);
         $lines = $stmtLines->fetchAll();
 
@@ -565,19 +603,101 @@ class PaymentService
             $qty = (int)$l['quantite'];
             $pu  = number_format((float)$l['prix_unitaire'], 0, ',', ' ');
             $tot = number_format((float)$l['total_ligne'], 0, ',', ' ');
-            $rowsHtml .= "<tr><td>{$nom}</td><td style='text-align:center'>{$qty}</td><td style='text-align:right'>{$pu} F</td><td style='text-align:right'>{$tot} F</td></tr>";
+            $remLigne = (float)($l['remise_ligne_montant'] ?? 0);
+            $remInfo = '';
+            if ($remLigne > 0) {
+                $remFmt = number_format($remLigne, 0, ',', ' ');
+                $promoLabel = !empty($l['promo_nom']) ? htmlspecialchars($l['promo_nom']) : 'Promo';
+                $remInfo = "<div style='font-size:11px;color:#059669;'>Remise {$promoLabel} : -{$remFmt} F</div>";
+            }
+            $rowsHtml .= "<tr><td><strong>{$nom}</strong>{$remInfo}</td><td style='text-align:center'>{$qty}</td><td style='text-align:right'>{$pu} F</td><td style='text-align:right'>{$tot} F</td></tr>";
         }
 
-        $totalFmt = number_format((float)$paiement['montant'], 0, ',', ' ');
+        $brutFmt    = number_format((float)($commande['montant_brut'] ?: $commande['sous_total']), 0, ',', ' ');
+        $totalFmt   = number_format((float)$paiement['montant'], 0, ',', ' ');
+        $remiseAuto = (float)($commande['remise_auto_montant'] ?? 0);
+        $remiseCode = (float)($commande['remise_code_montant'] ?? 0);
+        $remiseExc  = (float)($commande['remise_exc_montant'] ?? 0);
+
+        // Détails code promo
+        $codePromoHtml = '';
+        if ($remiseCode > 0 && !empty($commande['code_promo_id'])) {
+            $stmtCp = $pdo->prepare("SELECT code, nom FROM promotion WHERE id = ?");
+            $stmtCp->execute([(int)$commande['code_promo_id']]);
+            $cp = $stmtCp->fetch();
+            $codeStr = $cp ? "« " . htmlspecialchars($cp['code']) . " »" : "";
+            $fmtCode = number_format($remiseCode, 0, ',', ' ');
+            $codePromoHtml = "<tr><td colspan='3' style='text-align:right;color:#059669;'>Code Promo {$codeStr} :</td><td style='text-align:right;color:#059669;'>-{$fmtCode} F</td></tr>";
+        }
+
+        // Détails remise automatique
+        $autoPromoHtml = '';
+        if ($remiseAuto > 0) {
+            $fmtAuto = number_format($remiseAuto, 0, ',', ' ');
+            $autoPromoHtml = "<tr><td colspan='3' style='text-align:right;color:#059669;'>Remises automatiques plats :</td><td style='text-align:right;color:#059669;'>-{$fmtAuto} F</td></tr>";
+        }
+
+        // Détails remise exceptionnelle
+        $excHtml = '';
+        if ($remiseExc > 0) {
+            $remiseRecord = \App\Models\RemiseExceptionnelle::getParCommande($commandeId);
+            $motifStr = $remiseRecord ? " (" . htmlspecialchars($remiseRecord['motif']) . ")" : "";
+            $fmtExc = number_format($remiseExc, 0, ',', ' ');
+            $excHtml = "<tr><td colspan='3' style='text-align:right;color:#d97706;'>Remise exceptionnelle{$motifStr} :</td><td style='text-align:right;color:#d97706;'>-{$fmtExc} F</td></tr>";
+        }
+
+        $methodeLibelle = match ($paiement['methode']) {
+            'momo_mtn'    => 'Mobile Money (MTN)',
+            'momo_orange' => 'Mobile Money (Orange)',
+            'carte'       => 'Carte Bancaire',
+            'especes'     => 'Espèces',
+            default       => strtoupper((string)$paiement['methode']),
+        };
+
+        $dateFacture = date('d/m/Y H:i');
+
         $html = "<!DOCTYPE html><html lang='fr'><head><meta charset='UTF-8'><title>{$numeroFacture}</title>
-            <style>body{font-family:DejaVu Sans,Arial,sans-serif;font-size:13px;color:#1e293b;padding:24px;}
-            table{width:100%;border-collapse:collapse;margin-top:16px;}th,td{border-bottom:1px solid #cbd5e1;padding:8px;}</style></head>
-            <body><h2>DineManager — Facture {$numeroFacture}</h2>
-            <p>Commande : <strong>{$commande['numero_commande']}</strong> &middot; Table n°{$commande['table_numero']}<br>
-            Référence paiement : <strong>{$paiement['reference_externe']}</strong> ({$paiement['methode']})</p>
-            <table><thead><tr><th align='left'>Plat</th><th>Qté</th><th align='right'>P.U.</th><th align='right'>Total</th></tr></thead>
-            <tbody>{$rowsHtml}</tbody></table>
-            <h3 style='text-align:right;margin-top:16px;'>Total payé : {$totalFmt} FCFA</h3></body></html>";
+            <style>
+                body { font-family: DejaVu Sans, Arial, sans-serif; font-size: 13px; color: #1e293b; padding: 24px; max-width: 650px; margin: 0 auto; }
+                .header { text-align: center; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 16px; }
+                .header h1 { margin: 0 0 4px 0; font-size: 20px; color: #0f172a; }
+                .meta { margin-bottom: 16px; font-size: 12px; line-height: 1.6; }
+                table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+                th { background-color: #f1f5f9; border-bottom: 2px solid #cbd5e1; padding: 8px; font-size: 12px; }
+                td { border-bottom: 1px solid #e2e8f0; padding: 8px; font-size: 12px; }
+                .totals { margin-top: 16px; width: 100%; }
+                .totals td { padding: 4px 8px; font-size: 13px; }
+                .total-final { font-size: 16px; font-weight: bold; background-color: #f8fafc; border-top: 2px solid #0f172a; }
+                .footer { margin-top: 24px; text-align: center; font-size: 11px; color: #64748b; border-top: 1px dashed #cbd5e1; padding-top: 12px; }
+            </style></head>
+            <body>
+            <div class='header'>
+                <h1>DineManager Restaurant</h1>
+                <p style='margin:0;font-size:12px;color:#64748b;'>Système de Restauration Intelligent &middot; Facture Officielle</p>
+            </div>
+            <div class='meta'>
+                <strong>Facture :</strong> {$numeroFacture} &middot; <strong>Date :</strong> {$dateFacture}<br>
+                <strong>Commande :</strong> {$commande['numero_commande']} &middot; <strong>Table :</strong> n°{$commande['table_numero']}<br>
+                <strong>Règlement :</strong> {$methodeLibelle} &middot; <strong>Réf. Txn :</strong> {$paiement['reference_externe']}
+            </div>
+            <table>
+                <thead>
+                    <tr><th align='left'>Désignation</th><th align='center' width='40'>Qté</th><th align='right' width='80'>P.U.</th><th align='right' width='90'>Total</th></tr>
+                </thead>
+                <tbody>{$rowsHtml}</tbody>
+            </table>
+            <table class='totals'>
+                <tr><td colspan='3' style='text-align:right'>Sous-total brut :</td><td style='text-align:right' width='90'>{$brutFmt} F</td></tr>
+                {$autoPromoHtml}
+                {$codePromoHtml}
+                {$excHtml}
+                <tr class='total-final'><td colspan='3' style='text-align:right'>Total Net Payé :</td><td style='text-align:right'>{$totalFmt} FCFA</td></tr>
+            </table>
+            <div class='footer'>
+                <p>Statut : <strong>ACQUITTÉE</strong> &middot; TVA comprise selon réglementation en vigueur.<br>
+                Merci de votre confiance et au plaisir de vous revoir chez DineManager !</p>
+            </div>
+            </body></html>";
 
         $htmlPath = $dir . '/' . $numeroFacture . '.html';
         @file_put_contents($htmlPath, $html);
@@ -586,6 +706,7 @@ class PaymentService
             try {
                 $options = new \Dompdf\Options();
                 $options->set('defaultFont', 'DejaVu Sans');
+                $options->set('isRemoteEnabled', false);
                 $dompdf = new \Dompdf\Dompdf($options);
                 $dompdf->loadHtml($html, 'UTF-8');
                 $dompdf->setPaper('A4', 'portrait');

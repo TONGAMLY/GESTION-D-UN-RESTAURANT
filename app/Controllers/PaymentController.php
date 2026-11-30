@@ -29,6 +29,7 @@ class PaymentController extends Controller
         $methode      = trim((string)($input['methode'] ?? ''));
         $telephone    = trim((string)($input['telephone'] ?? ''));
         $email        = trim((string)($input['email'] ?? ''));
+        $codePromo    = !empty($input['code_promo']) ? trim((string)$input['code_promo']) : null;
         $items        = is_array($input['items'] ?? null) ? $input['items'] : ($input['lignes'] ?? []);
 
         if ($sessionToken === '') {
@@ -37,7 +38,7 @@ class PaymentController extends Controller
         }
 
         try {
-            $res = PaymentService::initierPaiement($sessionToken, $methode, $telephone ?: null, $email ?: null, $items, 'table');
+            $res = PaymentService::initierPaiement($sessionToken, $methode, $telephone ?: null, $email ?: null, $items, 'table', null, $codePromo);
             $this->success($res, $res['instructions']);
         } catch (Throwable $e) {
             $code = ($e->getCode() >= 400 && $e->getCode() <= 499) ? (int)$e->getCode() : 400;

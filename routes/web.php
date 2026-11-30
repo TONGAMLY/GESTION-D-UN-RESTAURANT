@@ -129,3 +129,14 @@ $router->post('/api/serveur/ligne-servie', 'KitchenController@ligneServie', ['se
 $router->post('/api/serveur/appel-traite', 'KitchenController@appelTraite', ['serveur', 'gerant']);
 $router->post('/api/serveur/nettoyer-table', 'KitchenController@nettoyerTable', ['serveur', 'gerant']);
 $router->post('/api/kiosk/terminer-repas', 'KitchenController@terminerRepas');
+
+// ---------------------------------------------------------------------------
+// 6. Promotions, Codes Promo, Remises Exceptionnelles & Factures (Phase 6)
+// ---------------------------------------------------------------------------
+$router->get('/gestion-promotions', 'PromotionController@manageView', 'gerant');
+$router->post('/api/kiosk/code-promo/verifier', 'PromotionController@verifierCode');
+$router->get('/api/promotions', 'PromotionController@index', 'gerant');
+$router->post('/api/promotions', 'PromotionController@save', 'gerant');
+$router->post('/api/promotions/supprimer', 'PromotionController@supprimer', 'gerant');
+$router->post('/api/remise/proposer', 'PromotionController@proposerRemise', ['caissier', 'gerant']);
+$router->post('/api/remise/valider', 'PromotionController@validerRemise', 'gerant');

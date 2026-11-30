@@ -320,9 +320,20 @@
 
         <!-- Pied du panier & Bouton de validation -->
         <div class="p-3 border-top border-secondary border-opacity-25 bg-black bg-opacity-25">
+          <!-- Code promo -->
+          <div class="input-group input-group-sm mb-2">
+            <input type="text" id="inputPromoCode" class="form-control bg-dark text-white border-secondary" placeholder="Code promo..." style="text-transform:uppercase;">
+            <button class="btn btn-outline-success" type="button" onclick="appliquerCodePromo()"><i class="bi bi-tag-fill me-1"></i>Appliquer</button>
+          </div>
+          <div id="promoFeedback" class="small mb-2" style="display:none;"></div>
+
           <div class="d-flex justify-content-between align-items-center mb-1">
             <span class="text-secondary" id="txtSubTotalLabel">Sous-total</span>
             <span class="fw-bold" id="cartSubTotal">0 FCFA</span>
+          </div>
+          <div class="d-flex justify-content-between align-items-center mb-1" id="rowDiscount" style="display:none;">
+            <span class="text-success small" id="txtDiscountLabel"><i class="bi bi-gift-fill me-1"></i>Remises</span>
+            <span class="fw-bold text-success small" id="cartDiscount">-0 FCFA</span>
           </div>
           <div class="d-flex justify-content-between align-items-center mb-3">
             <span class="fs-5 fw-bold text-white" id="txtTotalLabel">Total à payer</span>
@@ -653,13 +664,22 @@
       recalculerPanierServeur();
     }
 
-    // CALCUL DU TOTAL PAR LE SERVEUR (Critère 5)
+    let currentCodePromo = '';
+
+    async function appliquerCodePromo() {
+      const code = (document.getElementById('inputPromoCode').value || '').trim();
+      currentCodePromo = code;
+      await recalculerPanierServeur();
+    }
+
+    // CALCUL DU TOTAL PAR LE SERVEUR (Critère 5 & 15)
     async function recalculerPanierServeur() {
       renderCartUI();
 
       if (cart.length === 0) {
         document.getElementById('cartSubTotal').textContent = '0 FCFA';
         document.getElementById('cartTotal').textContent = '0 FCFA';
+        if (document.getElementById('rowDiscount')) document.getElementById('rowDiscount').style.display = 'none';
         document.getElementById('btnValidateOrder').disabled = true;
         return;
       }
@@ -668,17 +688,47 @@
         const res = await fetch('api/kiosk/panier/calculer', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ items: cart, session_token: sessionToken, langue: currentLang })
+          body: JSON.stringify({ items: cart, session_token: sessionToken, langue: currentLang, code_promo: currentCodePromo })
         });
         const json = await res.json();
 
         if (json.success) {
           const data = json.data;
           document.getElementById('cartSubTotal').textContent = new Intl.NumberFormat('fr-FR').format(data.total_brut) + ' FCFA';
+
+          const rowDisc = document.getElementById('rowDiscount');
+          if (data.remise_totale > 0) {
+            rowDisc.style.display = 'flex';
+            document.getElementById('cartDiscount').textContent = '-' + new Intl.NumberFormat('fr-FR').format(data.remise_totale) + ' FCFA';
+          } else {
+            rowDisc.style.display = 'none';
+          }
+
           document.getElementById('cartTotal').textContent = new Intl.NumberFormat('fr-FR').format(data.total_net) + ' FCFA';
           document.getElementById('btnValidateOrder').disabled = false;
+
+          const fb = document.getElementById('promoFeedback');
+          if (currentCodePromo) {
+            if (data.code_promo) {
+              fb.className = 'small mb-2 text-success';
+              fb.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>Code ' + data.code_promo.code + ' appliqué (-' + new Intl.NumberFormat('fr-FR').format(data.remise_code_montant) + ' F)';
+              fb.style.display = 'block';
+            } else {
+              fb.className = 'small mb-2 text-warning';
+              fb.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i>Code promo non applicable sur cette sélection';
+              fb.style.display = 'block';
+            }
+          } else {
+            fb.style.display = 'none';
+          }
         } else {
-          alert(json.error || "Erreur de calcul du panier.");
+          const fb = document.getElementById('promoFeedback');
+          if (fb) {
+            fb.className = 'small mb-2 text-danger';
+            fb.innerHTML = '<i class="bi bi-x-circle-fill me-1"></i>' + (json.error || "Code promo invalide");
+            fb.style.display = 'block';
+          }
+          currentCodePromo = '';
         }
       } catch (e) {
         console.error("Erreur calcul panier :", e);
@@ -767,7 +817,8 @@
             methode: selectedPayMethod,
             telephone: phone,
             email: email,
-            items: cart
+            items: cart,
+            code_promo: currentCodePromo
           })
         });
         const json = await res.json();

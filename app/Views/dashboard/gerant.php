@@ -52,6 +52,9 @@ $authUser = $authUser ?? \App\Core\Session::getUser();
         <a href="gestion-appareils" class="dm-nav-link">
           <i class="bi bi-tablet-landscape"></i>Bornes & Tablettes
         </a>
+        <a href="gestion-promotions" class="dm-nav-link">
+          <i class="bi bi-tags"></i>Promotions & Codes
+        </a>
         <a href="statistiques" class="dm-nav-link">
           <i class="bi bi-graph-up-arrow"></i>Rapports
         </a>
