@@ -38,8 +38,9 @@ $authUser = $authUser ?? \App\Core\Session::getUser();
         <a href="gerant" class="dm-nav-link">
           <i class="bi bi-speedometer2"></i>Tableau de bord
         </a>
-        <a href="Salle" class="dm-nav-link">
-          <i class="bi bi-grid-3x3-gap"></i>Plan de Salle
+        <!-- Lien ancienne salle désactivé (HTTP 410) — Phase 8 -->
+        <a href="gestion-tables" class="dm-nav-link active">
+          <i class="bi bi-border-style"></i>Tables &amp; Capacité
         </a>
         <a href="gestion-plats" class="dm-nav-link">
           <i class="bi bi-egg-fried"></i>Menu & Plats

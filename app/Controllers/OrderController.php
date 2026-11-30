@@ -64,11 +64,9 @@ class OrderController extends Controller
                 return;
             }
 
-            // 2. CRÉATION D'UNE COMMANDE (POST action=create ou POST direct)
+            // 2. CRÉATION MANUELLE D'UNE COMMANDE (DÉSACTIVÉE EN PHASE 8 — REMPLACÉE PAR KIOSK / TABLETTE)
             if ($action === 'create' || ($method === 'POST' && empty($action))) {
-                RoleMiddleware::handle($request, 'serveur');
-                $res = Order::create($input, Session::getUser());
-                $this->success($res, 'Commande validée et transmise en cuisine avec succès.');
+                $this->error("La création manuelle de commande par le serveur a été désactivée (HTTP 410). Veuillez utiliser la Borne d'accueil ou la Tablette de table.", 410);
                 return;
             }
 

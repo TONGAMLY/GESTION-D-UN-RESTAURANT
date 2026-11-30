@@ -40,6 +40,11 @@ class PaymentService
             throw new Exception("Mode de paiement invalide : '$methode'.", 400);
         }
 
+        // Mode dégradé (Section 9) : si mode_secours = 1, seul le paiement en espèces est autorisé
+        if (SessionTable::getParametreInt('mode_secours', 0) === 1 && $methode !== 'especes') {
+            throw new Exception("Mode secours actif : le paiement numérique est temporairement indisponible. Veuillez régler en espèces au comptoir.", 503);
+        }
+
         $session = SessionTable::trouverParJeton($sessionToken);
         if (!$session || !in_array($session['etat'], ['ouverte', 'paiement_en_cours'], true)) {
             throw new Exception("Session de table invalide ou expirée.", 409);

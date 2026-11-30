@@ -37,9 +37,8 @@ $authUser = $authUser ?? \App\Core\Session::getUser();
         <a href="gerant" class="dm-nav-link active">
           <i class="bi bi-speedometer2 text-dm-primary"></i>Tableau de bord
         </a>
-        <a href="Salle" class="dm-nav-link">
-          <i class="bi bi-grid-3x3-gap"></i>Salle
-        </a>
+        <!-- Lien « Salle » v1 désactivé en Phase 8 : remplacé par les bornes & tablettes -->
+        <!-- <a href="Salle" class="dm-nav-link"><i class="bi bi-grid-3x3-gap"></i>Salle</a> -->
         <a href="gestion-plats" class="dm-nav-link">
           <i class="bi bi-egg-fried"></i>Menu & Plats
         </a>
@@ -220,7 +219,7 @@ $authUser = $authUser ?? \App\Core\Session::getUser();
               <span class="badge bg-success-subtle text-success-emphasis border" id="dashLiveBadge">
                 <i class="bi bi-broadcast me-1"></i><span id="dashLiveLabel">En direct</span>
               </span>
-              <a href="serveur" class="btn btn-sm btn-outline-primary"><i class="bi bi-arrows-fullscreen me-1"></i>Vue complète</a>
+              <a href="gestion-tables" class="btn btn-sm btn-outline-primary"><i class="bi bi-border-style me-1"></i>Gestion des tables</a>
             </div>
           </div>
 

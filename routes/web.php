@@ -20,10 +20,13 @@ $router->post('/logout', 'AuthController@logout');
 
 // Espaces par rôle
 $router->get('/gerant', 'StatsController@dashboard', 'gerant');
-$router->get('/serveur', 'TableController@serverRoom', ['serveur', 'gerant']);
-$router->get('/Salle', 'TableController@serverRoom', ['serveur', 'gerant']); // Redirection automatique
-$router->get('/commandes', 'OrderController@serverOrders', ['serveur', 'gerant']);
-$router->get('/prise-commande', 'OrderController@createForm', 'serveur');
+
+// Anciennes routes manuelles v1 désactivées (Phase 8 — Option 2.A : HTTP 410 Gone)
+$router->get('/serveur', 'HomeController@ancienParcoursDesactive');
+$router->get('/Salle', 'HomeController@ancienParcoursDesactive');
+$router->get('/commandes', 'HomeController@ancienParcoursDesactive');
+$router->get('/prise-commande', 'HomeController@ancienParcoursDesactive');
+
 $router->get('/cuisine', 'KitchenController@index', ['cuisinier', 'gerant']);
 $router->get('/caisse', 'CashierController@index', ['caissier', 'gerant']);
 

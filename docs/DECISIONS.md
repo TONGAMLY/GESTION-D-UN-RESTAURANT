@@ -29,3 +29,7 @@
 | 2026-11-30 | Phase 6 | Mode des codes promo | **Option A** : Multi-usage global — le code est utilisable de manière illimitée jusqu'à expiration temporelle ou plafond d'utilisations. |
 | 2026-11-30 | Phase 6 | Saisie et validation remise exceptionnelle | **Option A** : Le caissier propose + le gérant valide (avec PIN/mot de passe ou session gérant), traçabilité stricte en BDD avec `gerant_id` et `motif`. |
 | 2026-11-30 | Phase 6 | Format des factures | **Option A** : Facture HTML enrichie (lignes, remises détaillées, TVA) archivée dans `storage/factures/` + conversion PDF automatique via Dompdf. |
+| 2026-11-30 | Phase 7 | Filtres temporels des statistiques | **Option A** : Jour, Semaine, Mois, Année + Sélecteur de période personnalisée (dates début et fin). |
+| 2026-11-30 | Phase 7 | Indicateurs clés (KPIs) | **Option A** : Affichage consolidé CA brut, total remises consenties, CA net, ticket moyen, nombre de couverts, et taux d'occupation des tables en direct. |
+| 2026-11-30 | Phase 7 | Formats d'exportation | **Option A** : Export CSV (UTF-8 BOM pour Excel) + Rapport PDF certifié officiel via Dompdf. |
+| 2026-11-30 | Phase 7 | Analyse de la carte | **Option A** : Top 10 des ventes, Plats à faible rotation (Flop), Répartition par catégorie, et affluence horaire (08h à 23h). |

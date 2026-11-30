@@ -38,8 +38,13 @@ $authUser = $authUser ?? \App\Core\Session::getUser();
         <a href="gerant" class="dm-nav-link">
           <i class="bi bi-speedometer2"></i>Tableau de bord
         </a>
+        <!-- Lien ancienne salle désactivé (HTTP 410) — Phase 8
         <a href="serveur" class="dm-nav-link">
           <i class="bi bi-grid-3x3-gap"></i>Plan de Salle
+        </a>
+        -->
+        <a href="gestion-tables" class="dm-nav-link">
+          <i class="bi bi-border-style"></i>Tables
         </a>
         <a href="cuisine" class="dm-nav-link">
           <i class="bi bi-fire"></i>Cuisine
@@ -89,7 +94,7 @@ $authUser = $authUser ?? \App\Core\Session::getUser();
             <p class="dm-empty-state-desc">
               Sélectionnez des mets camerounais ou des grillades pour démarrer une commande.
             </p>
-            <a href="prise-commande" class="dm-btn dm-btn-primary dm-btn-sm">
+            <a href="kiosk/accueil" class="dm-btn dm-btn-primary dm-btn-sm">
               <i class="bi bi-plus-circle me-1"></i>Découvrir la Carte
             </a>
           </div>
@@ -121,8 +126,8 @@ $authUser = $authUser ?? \App\Core\Session::getUser();
             <p class="dm-empty-state-desc">
               Toutes les commandes en cuisine ont été dressées et servies en salle.
             </p>
-            <a href="serveur" class="dm-btn dm-btn-olive dm-btn-sm">
-              <i class="bi bi-grid-3x3-gap me-1"></i>Retourner en Salle
+            <a href="service" class="dm-btn dm-btn-olive dm-btn-sm">
+              <i class="bi bi-grid-3x3-gap me-1"></i>Retourner au Service
             </a>
           </div>
         </div>
