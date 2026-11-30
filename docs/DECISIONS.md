@@ -15,3 +15,8 @@
 | 2026-11-30 | Phase 2 | Position des tables dans le plan | **Option A** : zones réelles existantes + colonnes `pos_x/y` comme grille relative. |
 | 2026-11-30 | Phase 2 | Vue gérant salle | Lecture seule (pas de modification de statut depuis la vue gérant en Phase 2). Polling 2s avec pause visibilitychange. |
 | 2026-11-30 | Phase 2 | Alias `ready` → `occupied` | La migration v2 remplace `'ready'` par `'occupied'` dans le ENUM. Le modèle normalise l'alias en lecture pour tolérance des bases non migrées. |
+| 2026-11-30 | Phase 3 | Langues interfaces Kiosk | **Option B** : bilingue Français / Anglais instantané avec toggle drapeau dès l'écran d'accueil et sur l'écran de table. |
+| 2026-11-30 | Phase 3 | Format des tablettes | **Option A** : responsive tactile adaptatif (tablettes 10 pouces 1280x800 / 1920x1200 en Paysage pour la table, Portrait/Paysage pour la borne d'accueil) avec cibles tactiles >= 48px. |
+| 2026-11-30 | Phase 3 | Durées minuterie | **Option A** : 15 min de session (défaut paramétrable) + 5 min de prolongation unique (alerte à 3 min restantes). Réinitialisation de l'accueil après 60 secondes d'inactivité. |
+| 2026-11-30 | Phase 3 | Appairage des appareils | **Option A** : le gérant génère un jeton sécurisé (empreinte SHA-256 en BDD) pour chaque tablette/borne depuis le dashboard. |
+| 2026-11-30 | Phase 3 | Attribution atomique | `SELECT ... FOR UPDATE` au sein d'une transaction, passage table en `assigning`, rejet 409 si table déjà réservée/occupée. |

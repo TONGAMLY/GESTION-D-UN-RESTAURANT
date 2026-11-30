@@ -6,7 +6,7 @@
 | **Phase 0** : Socle sûr | Terminée | `etape-0-socle` | `tests/phase0_test.php` + lint PHP + test routeur CSRF 403 exécutés et réussis | Suppression physique de `api/`, `includes/`, `assets/` racine reportée après tests Apache (Option B). Changement du mot de passe BDD à faire manuellement par le propriétaire. |
 | **Phase 1** : Modèle de données | Terminée | `etape-1-donnees` | `tests/phase1_migration_test.php` (8/8 PASS) : migration v2 + rollback exécutés sur base de test réelle MariaDB, stats strictement identiques avant/après. | Schéma prêt pour Phase 2. Migration sur base réelle à faire avant déploiement. |
 | **Phase 2** : Salle en direct | Terminée | `etape-2-salle` | `tests/phase2_salle_test.php` (33/33 PASS) : getRoomState, lazy expiration, updateStatus, idempotence, taille < 200 octets vérifiés sur MariaDB. | Vue lecture-seule gérant OK. Polling 2s client JS OK. Déploiement Apache à tester manuellement. |
-| **Phase 3** : Accueil, tablette, attribution, minuterie | À faire | — | — | — |
+| **Phase 3** : Accueil, tablette, attribution, minuterie | Terminée | `etape-3-kiosk` | `tests/phase3_kiosk_test.php` (56/56 PASS) : Appareil SHA-256, attribution atomique (Critère 1), minuterie expire_a (Critère 3), prolongation unique et alerte 3 min (Critère 14), calcul serveur du panier (Critère 5), appel serveur (Critère 15), rate limiter. | Borne d'accueil bilingue FR/EN + timeout 60s OK. Écran tactile de table 10 pouces OK. Gestion des appareils gérant OK. |
 | **Phase 4** : Paiement | À faire | — | — | — |
 | **Phase 5** : Cuisine, bar, service, nettoyage | À faire | — | — | — |
 | **Phase 6** : Promotions, remises, factures | À faire | — | — | — |

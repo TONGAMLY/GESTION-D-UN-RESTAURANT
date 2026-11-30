@@ -21,6 +21,12 @@ class CsrfMiddleware
             return;
         }
 
+        // Exempté pour les endpoints Kiosk (sécurisés par jeton d'appareil / session_token et rate-limiting)
+        $path = $request->path();
+        if (str_starts_with($path, '/api/kiosk') || str_starts_with($path, '/kiosk/')) {
+            return;
+        }
+
         $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
         if (empty($token)) {
             $token = $request->post('_csrf');

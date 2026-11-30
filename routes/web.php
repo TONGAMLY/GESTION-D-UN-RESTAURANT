@@ -77,3 +77,28 @@ $router->match(['GET', 'POST'], '/api/export.php', 'ExportController@handleApi',
 // API Notifications
 $router->match(['GET', 'POST'], '/api/notifications', 'NotificationController@handleApi', 'auth');
 $router->match(['GET', 'POST'], '/api/notifications.php', 'NotificationController@handleApi', 'auth');
+
+// ---------------------------------------------------------------------------
+// 3. Kiosk — Libre-Service, Bornes & Tablettes (DineManager v2 Phase 3)
+// ---------------------------------------------------------------------------
+
+// Vues Kiosk
+$router->get('/kiosk', 'KioskController@accueil');
+$router->get('/kiosk/accueil', 'KioskController@accueil');
+$router->get('/kiosk/table', 'KioskController@table');
+$router->get('/kiosk/config', 'KioskController@config');
+$router->get('/gestion-appareils', 'KioskController@manageAppareils', 'gerant');
+
+// API Kiosk (Appairage, Attribution, Minuterie, Panier, Appel serveur)
+$router->post('/api/kiosk/pair', 'KioskController@pair');
+$router->get('/api/kiosk/tables', 'KioskController@tablesLibres');
+$router->post('/api/kiosk/attribuer-table', 'KioskController@attribuerTable');
+$router->get('/api/kiosk/session', 'KioskController@sessionEtat');
+$router->post('/api/kiosk/prolonger', 'KioskController@prolonger');
+$router->post('/api/kiosk/panier/calculer', 'KioskController@panierCalculer');
+$router->post('/api/kiosk/appeler-serveur', 'KioskController@appelerServeur');
+$router->post('/api/kiosk/liberer-session', 'KioskController@libererSession');
+$router->get('/api/kiosk/menu', 'KioskController@menu');
+
+// API Gestion des appareils pour le Gérant
+$router->match(['GET', 'POST'], '/api/appareils', 'KioskController@handleAppareilsApi', 'gerant');

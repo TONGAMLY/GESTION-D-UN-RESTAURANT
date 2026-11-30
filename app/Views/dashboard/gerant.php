@@ -49,6 +49,9 @@ $authUser = $authUser ?? \App\Core\Session::getUser();
         <a href="gestion-tables" class="dm-nav-link">
           <i class="bi bi-border-style"></i>Tables
         </a>
+        <a href="gestion-appareils" class="dm-nav-link">
+          <i class="bi bi-tablet-landscape"></i>Bornes & Tablettes
+        </a>
         <a href="statistiques" class="dm-nav-link">
           <i class="bi bi-graph-up-arrow"></i>Rapports
         </a>
