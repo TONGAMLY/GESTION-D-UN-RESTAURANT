@@ -62,6 +62,7 @@
       height: 100%;
       overflow: hidden;
       z-index: 1;
+      background: #2b1210 url('assets/img/chef_cooking_hero.jpg') center center / cover no-repeat;   /* image de secours */
     }
 
     .dm-hero-video {
@@ -263,7 +264,7 @@
   <!-- Navigation Haute Accueil -->
   <header class="dm-landing-header">
     <div class="container d-flex align-items-center justify-content-between">
-      <a href="index.php" class="d-flex align-items-center gap-2 text-decoration-none">
+      <a href="index" class="d-flex align-items-center gap-2 text-decoration-none">
         <div style="width: 42px; height: 42px; border-radius: 50%; background: #FFFFFF; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.2);">
           <img src="assets/img/dinemanager-logo.jpg" alt="DineManager" style="height: 28px; border-radius: 4px;">
         </div>
@@ -277,7 +278,7 @@
           <a href="#specialites" class="text-white text-decoration-none hover-white">Spécialités</a>
           <a href="#coordonnees" class="text-white text-decoration-none hover-white">Horaires & Contact</a>
         </nav>
-        <a href="login.php" class="dm-btn dm-btn-primary dm-btn-sm px-3 py-2 fw-bold" id="navLoginBtn">
+        <a href="login" class="dm-btn dm-btn-primary dm-btn-sm px-3 py-2 fw-bold" id="navLoginBtn">
           <i class="bi bi-person-fill-lock me-1"></i>Se connecter
         </a>
       </div>
@@ -292,8 +293,8 @@
       <!-- Fallback image animé (affiche immédiatement même hors ligne) -->
       
       <!-- Balise vidéo HTML5 (muette, boucle, lecture auto sans son) -->
-      <video class="dm-hero-video" autoplay muted loop playsinline poster="">
-           <source src="https://www.shutterstock.com/shutterstock/videos/3853947579/preview/stock-footage-chef-put-grilled-shrimps-on-portion-of-freshly-prepared-healthy-vegetable-salad-on-plate-outdoor.webm" type="video/mp4">
+      <video class="dm-hero-video" data-bg-video autoplay muted loop playsinline preload="auto" poster="assets/img/chef_cooking_hero.jpg">
+           <source src="assets/video/cuisine.mp4" type="video/mp4">
       </video>
 
       <!-- Voile sombre sobre garantissant la lisibilité -->
@@ -313,7 +314,7 @@
       </p>
 
       <div class="d-flex flex-wrap justify-content-center gap-3">
-        <a href="login.php" class="dm-btn-hero-primary" id="heroLoginBtn">
+        <a href="login" class="dm-btn-hero-primary" id="heroLoginBtn">
           <i class="bi bi-box-arrow-in-right"></i>
           <span>Se connecter</span>
         </a>
@@ -501,7 +502,7 @@
             <p class="text-muted small mb-4">
               Vous faites partie de l'équipe du restaurant ? Accédez à votre tableau de bord, plan de salle, écran cuisine ou caisse en vous connectant avec vos identifiants.
             </p>
-            <a href="login.php" class="dm-btn dm-btn-primary w-100 text-center py-2 fw-bold">
+            <a href="login" class="dm-btn dm-btn-primary w-100 text-center py-2 fw-bold">
               <i class="bi bi-shield-lock me-2"></i>Accéder à l'espace de gestion
             </a>
           </div>
@@ -519,7 +520,7 @@
           &copy; 2026 <strong>DineManager</strong> Gestion professionnelle de restaurant.
         </div>
         <div>
-          <a href="login.php" class="text-decoration-none text-muted me-3"><strong>Connexion Équipe</strong></a>
+          <a href="login" class="text-decoration-none text-muted me-3"><strong>Connexion Équipe</strong></a>
         </div>
       </div>
     </div>
@@ -544,6 +545,25 @@
     })();
   </script>
 
+
+  <script>
+    // Vidéo d'ambiance : lecture robuste sur téléphone / tablette (iOS, Android, économie d'énergie)
+    (function () {
+      var videos = document.querySelectorAll('video[data-bg-video]');
+      videos.forEach(function (v) {
+        v.muted = true; v.defaultMuted = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+        var tryPlay = function () { var p = v.play(); if (p && p.catch) p.catch(function () {}); };
+        tryPlay();
+        v.addEventListener('canplay', tryPlay, { once: true });
+        // Certains navigateurs mobiles n'autorisent la lecture qu'après un premier geste de l'utilisateur
+        ['touchstart', 'click', 'scroll'].forEach(function (evt) {
+          window.addEventListener(evt, tryPlay, { once: true, passive: true });
+        });
+        // Si la vidéo est impossible à lire, l'image de fond (poster) reste affichée
+        v.addEventListener('error', function () { v.style.display = 'none'; });
+      });
+    })();
+  </script>
 </body>
 
 </html>
