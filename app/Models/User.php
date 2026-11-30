@@ -285,4 +285,46 @@ class User
             return false;
         }
     }
+
+    /**
+     * Vérifie si un compte est actuellement bloqué suite à des échecs répétés
+     */
+    public static function isLocked(array $user): bool
+    {
+        if (empty($user['bloque_jusqu_a'])) {
+            return false;
+        }
+        return strtotime((string)$user['bloque_jusqu_a']) > time();
+    }
+
+    /**
+     * Incrémente le compteur d'échecs et bloque le compte 15 min après 5 tentatives
+     */
+    public static function recordFailedLogin(int $userId): bool
+    {
+        $pdo = Database::getPdo();
+        $stmt = $pdo->prepare('SELECT tentatives_echec FROM utilisateur WHERE id = ? LIMIT 1');
+        $stmt->execute([$userId]);
+        $attempts = (int)$stmt->fetchColumn() + 1;
+
+        if ($attempts >= 5) {
+            $upd = $pdo->prepare('UPDATE utilisateur SET tentatives_echec = 0, bloque_jusqu_a = DATE_ADD(NOW(), INTERVAL 15 MINUTE) WHERE id = ?');
+            $upd->execute([$userId]);
+            return true;
+        }
+
+        $upd = $pdo->prepare('UPDATE utilisateur SET tentatives_echec = ? WHERE id = ?');
+        $upd->execute([$attempts, $userId]);
+        return false;
+    }
+
+    /**
+     * Réinitialise le compteur d'échecs après une connexion réussie
+     */
+    public static function resetLoginAttempts(int $userId): void
+    {
+        $pdo = Database::getPdo();
+        $stmt = $pdo->prepare('UPDATE utilisateur SET tentatives_echec = 0, bloque_jusqu_a = NULL WHERE id = ?');
+        $stmt->execute([$userId]);
+    }
 }

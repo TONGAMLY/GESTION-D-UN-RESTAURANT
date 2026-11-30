@@ -23,7 +23,22 @@ class Session
             ini_set('session.use_only_cookies', '1');
 
             session_name($config['session_name'] ?? 'DINEMANAGER_SESS');
-            session_set_cookie_params(86400, '/', '', false, true);
+
+            $isHttps = $config['session_secure'] ?? null;
+            if ($isHttps === null) {
+                $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                    || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')
+                    || ((int)($_SERVER['SERVER_PORT'] ?? 80) === 443);
+            }
+
+            session_set_cookie_params([
+                'lifetime' => 86400,
+                'path'     => '/',
+                'domain'   => '',
+                'secure'   => (bool)$isHttps,
+                'httponly' => true,
+                'samesite' => $config['session_samesite'] ?? 'Lax',
+            ]);
 
             date_default_timezone_set('Africa/Douala');
             session_start();

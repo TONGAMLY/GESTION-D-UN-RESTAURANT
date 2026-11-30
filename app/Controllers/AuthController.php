@@ -90,20 +90,31 @@ class AuthController extends Controller
                 $this->error('Veuillez saisir votre adresse e-mail et votre mot de passe.', 400);
             }
 
+            $genericError = 'Identifiants incorrects. Veuillez vérifier votre adresse e-mail et votre mot de passe.';
+
             $user = User::findByEmail($email);
             if (!$user) {
-                $this->error('Identifiants incorrects. Aucun compte associé à cette adresse.', 401);
+                $this->error($genericError, 401);
+            }
+
+            if (User::isLocked($user)) {
+                $this->error('Compte temporairement bloqué suite à plusieurs tentatives échouées. Réessayez dans 15 minutes.', 429);
+            }
+
+            $isValidPassword = password_verify($password, $user['mot_de_passe']);
+            if (!$isValidPassword) {
+                $lockedNow = User::recordFailedLogin((int)$user['id']);
+                if ($lockedNow) {
+                    $this->error('Compte temporairement bloqué suite à plusieurs tentatives échouées. Réessayez dans 15 minutes.', 429);
+                }
+                $this->error($genericError, 401);
             }
 
             if ((int)$user['actif'] !== 1) {
                 $this->error("Accès refusé : Ce compte a été désactivé par l'administrateur. Veuillez contacter la direction.", 403);
             }
 
-            $isValidPassword = password_verify($password, $user['mot_de_passe']);
-            if (!$isValidPassword) {
-                $this->error('Mot de passe incorrect. Veuillez réessayer.', 401);
-            }
-
+            User::resetLoginAttempts((int)$user['id']);
             $authUser = Session::login($user);
             User::updateLastLogin((int)$user['id']);
 
