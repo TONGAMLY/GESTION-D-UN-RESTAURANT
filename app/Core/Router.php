@@ -3,6 +3,7 @@
 namespace App\Core;
 
 use App\Core\Middleware\AuthMiddleware;
+use App\Core\Middleware\CsrfMiddleware;
 use App\Core\Middleware\RoleMiddleware;
 use Exception;
 
@@ -96,7 +97,12 @@ class Router
                     }
                 }
 
-                // 2. Exécution du gestionnaire
+                // 2. Protection CSRF sur les requêtes en écriture du back-office & auth
+                if (in_array($currentMethod, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
+                    CsrfMiddleware::handle($request);
+                }
+
+                // 3. Exécution du gestionnaire
                 $this->executeHandler($route['handler'], $request, $params);
                 return;
             }

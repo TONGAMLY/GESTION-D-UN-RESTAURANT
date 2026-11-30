@@ -42,6 +42,39 @@ abstract class Controller
         require $viewFile;
         $content = ob_get_clean();
 
+        // Injection automatique du jeton CSRF pour fetch() et jQuery $.ajax()
+        $csrfEscaped = htmlspecialchars((string)$viewData['csrfToken'], ENT_QUOTES, 'UTF-8');
+        $csrfSnippet = "\n  <meta name=\"csrf-token\" content=\"{$csrfEscaped}\">\n"
+            . "  <script>\n"
+            . "    window.DM_CSRF_TOKEN = \"{$csrfEscaped}\";\n"
+            . "    (function() {\n"
+            . "      var origFetch = window.fetch;\n"
+            . "      if (typeof origFetch === 'function') {\n"
+            . "        window.fetch = function(input, init) {\n"
+            . "          init = init || {};\n"
+            . "          var method = (init.method || 'GET').toUpperCase();\n"
+            . "          if (['POST', 'PUT', 'PATCH', 'DELETE'].indexOf(method) !== -1) {\n"
+            . "            var headers = new Headers(init.headers || {});\n"
+            . "            if (!headers.has('X-CSRF-Token')) {\n"
+            . "              headers.set('X-CSRF-Token', window.DM_CSRF_TOKEN);\n"
+            . "            }\n"
+            . "            init.headers = headers;\n"
+            . "          }\n"
+            . "          return origFetch.call(this, input, init);\n"
+            . "        };\n"
+            . "      }\n"
+            . "      document.addEventListener('DOMContentLoaded', function() {\n"
+            . "        if (window.jQuery && typeof window.jQuery.ajaxSetup === 'function') {\n"
+            . "          window.jQuery.ajaxSetup({ headers: { 'X-CSRF-Token': window.DM_CSRF_TOKEN } });\n"
+            . "        }\n"
+            . "      });\n"
+            . "    })();\n"
+            . "  </script>\n";
+
+        if ($layout === null && stripos($content, '</head>') !== false) {
+            $content = preg_replace('/<\/head>/i', $csrfSnippet . '</head>', $content, 1);
+        }
+
         // Application du layout
         if ($layout !== null) {
             $layoutFile = $baseDir . '/Views/layouts/' . $layout . '.php';
