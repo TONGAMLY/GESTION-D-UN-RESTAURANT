@@ -3,8 +3,10 @@ config/
 .env
 .env.*
 
-# Dépendances
+# Dépendances & archives
 node_modules/
+vendor/
+*.zip
 
 # Éditeur
 .vscode/
