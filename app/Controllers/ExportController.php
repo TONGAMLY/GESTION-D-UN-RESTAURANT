@@ -26,21 +26,21 @@ class ExportController extends Controller
         $action = (string)$request->query('action', $request->post('action', ''));
         $period = (string)$request->query('period', 'today');
 
-        // Condition période
-        $dateCond = 'DATE(f.date_facturation) = CURDATE()';
+        // Condition période (uniquement les factures/paiements confirmés)
+        $dateCond = "f.statut = 'payee' AND DATE(f.date_facturation) = CURDATE()";
         $periodLabel = "Aujourd'hui (" . date('d/m/Y') . ')';
 
         if ($period === '7d') {
-            $dateCond = 'f.date_facturation >= DATE_SUB(CURDATE(), INTERVAL 7 DAY)';
+            $dateCond = "f.statut = 'payee' AND f.date_facturation >= DATE_SUB(CURDATE(), INTERVAL 7 DAY)";
             $periodLabel = '7 derniers jours';
         } elseif ($period === '30d') {
-            $dateCond = 'f.date_facturation >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)';
+            $dateCond = "f.statut = 'payee' AND f.date_facturation >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)";
             $periodLabel = '30 derniers jours';
         }
 
         // 1. ENVOI DU RAPPORT JOURNALIER PAR E-MAIL (POST)
         if ($action === 'send_daily_report_email') {
-            $stmt = $pdo->query("SELECT COUNT(*) AS total_orders, COALESCE(SUM(total_net), 0) AS total_revenue FROM facture f WHERE DATE(f.date_facturation) = CURDATE()");
+            $stmt = $pdo->query("SELECT COUNT(*) AS total_orders, COALESCE(SUM(total_net), 0) AS total_revenue FROM facture f WHERE f.statut = 'payee' AND DATE(f.date_facturation) = CURDATE()");
             $stats = $stmt->fetch();
             $ca = number_format((float)$stats['total_revenue'], 0, ',', ' ') . ' FCFA';
             $nbCmd = (int)$stats['total_orders'];

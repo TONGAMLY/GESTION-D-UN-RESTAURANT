@@ -48,14 +48,16 @@ class StatsController extends Controller
         $labelSuffix = "d'aujourd'hui";
 
         if ($period === 'today') {
-            $dateCondition = 'DATE(f.date_facturation) = CURDATE()';
+            $dateCondition = "f.statut = 'payee' AND DATE(f.date_facturation) = CURDATE()";
             $labelSuffix = "d'aujourd'hui";
         } elseif ($period === '7d') {
-            $dateCondition = 'f.date_facturation >= DATE_SUB(CURDATE(), INTERVAL 7 DAY)';
+            $dateCondition = "f.statut = 'payee' AND f.date_facturation >= DATE_SUB(CURDATE(), INTERVAL 7 DAY)";
             $labelSuffix = 'des 7 derniers jours';
         } elseif ($period === '30d') {
-            $dateCondition = 'f.date_facturation >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)';
+            $dateCondition = "f.statut = 'payee' AND f.date_facturation >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)";
             $labelSuffix = 'des 30 derniers jours';
+        } else {
+            $dateCondition = "f.statut = 'payee'";
         }
 
         // 1. Chiffre d'affaires & Nombre de règlements
@@ -140,7 +142,7 @@ class StatsController extends Controller
                        COUNT(*) AS nb, 
                        COALESCE(SUM(total_net), 0) AS ca
                 FROM facture f
-                WHERE DATE(f.date_facturation) = CURDATE()
+                WHERE f.statut = 'payee' AND DATE(f.date_facturation) = CURDATE()
                 GROUP BY hr
             ")->fetchAll();
             $hMap = [];
@@ -169,7 +171,7 @@ class StatsController extends Controller
                        COUNT(*) AS nb,
                        COALESCE(SUM(total_net), 0) AS ca
                 FROM facture f
-                WHERE f.date_facturation >= DATE_SUB(CURDATE(), INTERVAL 7 DAY)
+                WHERE f.statut = 'payee' AND f.date_facturation >= DATE_SUB(CURDATE(), INTERVAL 7 DAY)
                 GROUP BY dt
             ")->fetchAll();
             foreach ($dData as $dd) {
@@ -189,7 +191,7 @@ class StatsController extends Controller
                        COUNT(*) AS nb,
                        COALESCE(SUM(total_net), 0) AS ca
                 FROM facture f
-                WHERE f.date_facturation >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
+                WHERE f.statut = 'payee' AND f.date_facturation >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
                 GROUP BY w_idx
             ")->fetchAll();
             $wMap = [0 => ['ca' => 0, 'nb' => 0], 1 => ['ca' => 0, 'nb' => 0], 2 => ['ca' => 0, 'nb' => 0], 3 => ['ca' => 0, 'nb' => 0]];

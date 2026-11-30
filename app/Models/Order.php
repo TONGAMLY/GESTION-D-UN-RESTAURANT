@@ -92,6 +92,7 @@ class Order
                 'cookId'          => $o['cuisinier_id'] ? (int)$o['cuisinier_id'] : null,
                 'cookName'        => $o['cuisinier_nom'] ?? null,
                 'status'          => $o['statut'],
+                'paymentStatus'   => $o['statut_paiement'] ?? ($o['statut'] === 'payee' ? 'paye' : 'brouillon'),
                 'createdAt'       => $o['date_creation'],
                 'startedAt'       => $o['date_debut_prep'],
                 'readyAt'         => $o['date_prete'],
@@ -102,7 +103,7 @@ class Order
                 'discountPercent' => (float)$o['remise_pourcent'],
                 'discountAmount'  => (float)$o['remise_montant'],
                 'total'           => (float)$o['total'],
-                'isPaid'          => ($o['statut'] === 'payee'),
+                'isPaid'          => (($o['statut_paiement'] ?? null) === 'paye' || $o['statut'] === 'payee'),
                 'items'           => $linesByOrder[$o['id']] ?? []
             ];
         }, $orderRows);
